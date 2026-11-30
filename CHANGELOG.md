@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.3](https://github.com/sondresjolyst/altinnendata-app/compare/v1.15.2...v1.15.3) (2026-11-30)
+
+
+### Dependencies
+
+* **docker:** update node from e6bedef to abe7e5a ([a1af815](https://github.com/sondresjolyst/altinnendata-app/commit/a1af815ccf66221217e517a2ab54c9a184ca7d56))
+
 ## [1.15.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.15.1...v1.15.2) (2026-11-22)
 
 
