@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MetaPixel, TikTokPixel, setConsent } from '@sjolystinnovation/app-kit/consent';
 import ShopReturnPage from '@/app/[locale]/shop/return/page';
@@ -8,31 +10,94 @@ import PayLinkResumePage from '@/app/[locale]/shop/pay/page';
 import ShopService, { type OrderStatusInfo, type PayLinkInfo } from '@/services/shopService';
 import { publicGet } from '@/lib/publicApi';
 import { CONSENT_OPTIONS } from '@/lib/consent';
-import { PAY_TOKEN_KEY, RETURN_TOKEN_KEY } from '@/lib/orderLinks';
 
-// The router hooks follow the address, as Next.js keeps them in step with replaceState.
-vi.mock('next/navigation', async importActual => ({
-    ...(await importActual<typeof import('next/navigation')>()),
-    useSearchParams: () => new URLSearchParams(window.location.search),
-    usePathname: () => window.location.pathname,
-}));
+/**
+ * A stand-in for the Next.js router's address. usePathname and useSearchParams follow it, and only a replaceState
+ * without `__NA` in its state changes it, as the router's patch of replaceState does.
+ */
+const router = vi.hoisted(() => {
+    let url = '/';
+    const listeners = new Set<() => void>();
+    return {
+        get url() { return url; },
+        set(next: string) {
+            url = next;
+            for (const listener of listeners) listener();
+        },
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => { listeners.delete(listener); };
+        },
+    };
+});
+
+vi.mock('next/navigation', async importActual => {
+    const { useSyncExternalStore } = await import('react');
+    const useUrl = () => new URL(useSyncExternalStore(router.subscribe, () => router.url), 'http://localhost:3000');
+    return {
+        ...(await importActual<typeof import('next/navigation')>()),
+        useSearchParams: () => useUrl().searchParams,
+        usePathname: () => useUrl().pathname,
+    };
+});
 vi.mock('@/services/shopService', () => ({ default: { orderStatus: vi.fn(), payWithLink: vi.fn() } }));
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn() }));
 
 const TOKEN = 'FAKE123abcDEF456';
+const OLDER = 'OLDER789ghiJKL012';
 const META = '123456789012345';
 const TIKTOK = 'C4A1B2C3D4E5F6G7H8I9';
+const ORIGIN = 'http://localhost:3000';
 
-const order: OrderStatusInfo = { status: 'Reserved', reference: 'AID-000123-9C0D1E2F', buildTitle: 'Gaming PC', totalInOre: 1299000, deliveryMethod: 'Shipping', buildSlug: 'gaming-pc' };
+const reserved: OrderStatusInfo = { status: 'Reserved', reference: 'AID-000123-9C0D1E2F', buildTitle: 'Gaming PC', totalInOre: 1299000, deliveryMethod: 'Shipping', buildSlug: 'gaming-pc' };
+const paid: OrderStatusInfo = { ...reserved, status: 'Paid', reference: 'AID-000099-1A2B3C4D' };
 const link: PayLinkInfo = { reference: 'AID-000007-1A2B3C4D', buildTitle: 'Spillmaskin', totalInOre: 1299000, expiresAt: '2026-10-23T12:30:00Z', locale: 'no' };
 
 const orderStatus = vi.mocked(ShopService.orderStatus);
 const payWithLink = vi.mocked(ShopService.payWithLink);
 
-/**
- * The address at the moment each pixel script was added. Each pixel adds its script and queues its first page view in
- * the same call, so this is the address that page view carries.
- */
+const nativeReplaceState = History.prototype.replaceState;
+const nativePushState = History.prototype.pushState;
+
+/** The router's own keys in a history entry, as its HistoryUpdater writes them. */
+const ROUTER_KEYS = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'tree' };
+
+/** Patches replaceState as the Next.js router does once it has mounted. */
+function patchReplaceState() {
+    window.history.replaceState = function replaceState(this: History, data: unknown, unused: string, url?: string | URL | null) {
+        const state = (data ?? {}) as Record<string, unknown>;
+        if (state.__NA) return nativeReplaceState.call(this, data, unused, url);
+        const current = (window.history.state ?? {}) as Record<string, unknown>;
+        const next = { ...state, ...(current.__NA ? { __NA: current.__NA, __PRIVATE_NEXTJS_INTERNALS_TREE: current.__PRIVATE_NEXTJS_INTERNALS_TREE } : {}) };
+        if (url) {
+            const target = new URL(url, window.location.href);
+            router.set(`${target.pathname}${target.search}${target.hash}`);
+        }
+        return nativeReplaceState.call(this, next, unused, url);
+    };
+}
+
+/** Opens `path` as a full page load would: a new entry with the router's keys and `extra` in its state. */
+function openAt(path: string, extra: Record<string, unknown> = {}) {
+    nativeReplaceState.call(window.history, { ...ROUTER_KEYS, ...extra }, '', path);
+    router.set(path);
+}
+
+/** A client navigation within the document: the router pushes a new entry with its own keys. */
+function navigateTo(path: string) {
+    nativePushState.call(window.history, { ...ROUTER_KEYS }, '', path);
+    router.set(path);
+}
+
+/** Lets the timers and the promises of one render run. */
+const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+
+const returnPage = () => ShopReturnPage({ params: Promise.resolve({ locale: 'no' }) });
+const payPage = (token = TOKEN) => PayLinkPage({ params: Promise.resolve({ locale: 'no', token }) });
+const resumePage = () => PayLinkResumePage({ params: Promise.resolve({ locale: 'no' }) });
+const entryToken = () => (window.history.state as { orderToken?: string } | null)?.orderToken;
+
+/** The address at the moment each script from another site was added to the page. */
 let pixelLoads: { src: string; href: string }[] = [];
 
 function recordPixelLoads() {
@@ -53,7 +118,6 @@ function recordPixelLoads() {
 
 type PixelWindow = Window & { fbq?: { queue: unknown[][] }; _fbq?: unknown; ttq?: unknown[][]; TiktokAnalyticsObject?: unknown };
 
-/** The first page views the pixels queued. */
 const pageViews = () => {
     const w = window as PixelWindow;
     return {
@@ -69,12 +133,6 @@ const pixels = () => (
     </>
 );
 
-const openAt = (path: string) => window.history.replaceState(null, '', path);
-const returnPage = () => ShopReturnPage({ params: Promise.resolve({ locale: 'no' }) });
-const payPage = (token = TOKEN) => PayLinkPage({ params: Promise.resolve({ locale: 'no', token }) });
-const resumePage = () => PayLinkResumePage({ params: Promise.resolve({ locale: 'no' }) });
-
-/** Waits until both pixels have loaded and queued their first page view. */
 async function bothPixelsStarted() {
     await waitFor(() => expect(pixelLoads).toHaveLength(2));
     await waitFor(() => {
@@ -91,86 +149,71 @@ beforeEach(() => {
     delete w.TiktokAnalyticsObject;
     for (const script of document.querySelectorAll('script')) script.remove();
     window.localStorage.clear();
-    window.sessionStorage.clear();
     setConsent({ marketing: true, ...CONSENT_OPTIONS });
-    orderStatus.mockReset().mockResolvedValue(order);
+    orderStatus.mockReset().mockImplementation(token => Promise.resolve(token === OLDER ? paid : reserved));
     payWithLink.mockReset().mockResolvedValue({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
     vi.mocked(publicGet).mockReset().mockResolvedValue(link);
     pixelLoads = [];
     recordPixelLoads();
+    patchReplaceState();
 });
 
 afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    openAt('/');
+    delete (window.history as Partial<History>).replaceState;
+    nativeReplaceState.call(window.history, null, '', '/');
+    router.set('/');
 });
 
 describe('the return page address', () => {
     it.each([
         ['before the page in the tree', true],
         ['after the page, as in the layout', false],
-    ])('is clean before the pixels load with consent given, with the pixels %s', async (_, pixelsFirst) => {
+    ])('is clean before the layout scripts load with consent given, with them %s', async (_, pixelsFirst) => {
         openAt(`/no/shop/return?token=${TOKEN}`);
         const page = await returnPage();
 
         render(pixelsFirst ? <>{pixels()}{page}</> : <>{page}{pixels()}</>);
         await bothPixelsStarted();
 
-        for (const load of pixelLoads) expect(load.href).toBe('http://localhost:3000/no/shop/return');
-        expect(window.location.href).toBe('http://localhost:3000/no/shop/return');
-        expect(window.sessionStorage.getItem(RETURN_TOKEN_KEY)).toBe(TOKEN);
+        for (const load of pixelLoads) expect(load.href).toBe(`${ORIGIN}/no/shop/return`);
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return`);
+        expect(entryToken()).toBe(TOKEN);
         await waitFor(() => expect(orderStatus).toHaveBeenCalledWith(TOKEN));
         expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
+    });
+
+    it('tells the router the clean address, keeping its own keys and the token in the entry', async () => {
+        openAt(`/no/shop/return?token=${TOKEN}`);
+
+        render(await returnPage());
+        await tick();
+
+        expect(router.url).toBe('/no/shop/return');
+        expect(window.history.state).toEqual({ ...ROUTER_KEYS, orderToken: TOKEN });
     });
 
     it('keeps other query parameters and the hash', async () => {
         openAt(`/no/shop/return?token=${TOKEN}&utm_source=vipps#top`);
 
         render(await returnPage());
+        await tick();
 
-        await waitFor(() => expect(window.location.href).toBe('http://localhost:3000/no/shop/return?utm_source=vipps#top'));
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return?utm_source=vipps#top`);
+        expect(router.url).toBe('/no/shop/return?utm_source=vipps#top');
     });
 
-    it('polls with the token kept for the tab after a reload', async () => {
-        window.sessionStorage.setItem(RETURN_TOKEN_KEY, TOKEN);
-        openAt('/no/shop/return');
+    it('shows the order kept in the entry after a reload', async () => {
+        openAt('/no/shop/return', { orderToken: TOKEN });
 
         render(await returnPage());
 
         await waitFor(() => expect(orderStatus).toHaveBeenCalledWith(TOKEN));
         expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
-        expect(window.location.href).toBe('http://localhost:3000/no/shop/return');
     });
 
-    it('takes a new token from the address over the one kept for the tab', async () => {
-        window.sessionStorage.setItem(RETURN_TOKEN_KEY, 'OLDTOKEN');
-        openAt(`/no/shop/return?token=${TOKEN}`);
-
-        render(await returnPage());
-
-        await waitFor(() => expect(orderStatus).toHaveBeenCalledWith(TOKEN));
-        expect(orderStatus).not.toHaveBeenCalledWith('OLDTOKEN');
-        expect(window.sessionStorage.getItem(RETURN_TOKEN_KEY)).toBe(TOKEN);
-    });
-
-    it('still cleans the address and polls with the token when storage throws', async () => {
-        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
-        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
-        openAt(`/no/shop/return?token=${TOKEN}`);
-
-        render(<>{pixels()}{await returnPage()}</>);
-        await waitFor(() => expect(pixelLoads).toHaveLength(2));
-
-        for (const load of pixelLoads) expect(load.href).not.toContain(TOKEN);
-        expect(window.location.href).toBe('http://localhost:3000/no/shop/return');
-        await waitFor(() => expect(orderStatus).toHaveBeenCalledWith(TOKEN));
-        // The poll goes on after the token left the address.
-        await waitFor(() => expect(screen.getByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument());
-    });
-
-    it('shows the failed state on a reload when storage throws, since no token is left', async () => {
-        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    it('shows the failed state for the address without a token and nothing in the entry', async () => {
         openAt('/no/shop/return');
 
         render(await returnPage());
@@ -178,28 +221,75 @@ describe('the return page address', () => {
         expect(await screen.findByRole('heading', { name: 'Betalingen ble ikke fullført' })).toBeInTheDocument();
         expect(orderStatus).not.toHaveBeenCalled();
     });
+
+    it('cleans a new token that reaches the open page and shows its order', async () => {
+        openAt(`/no/shop/return?token=${OLDER}`);
+        render(await returnPage());
+        expect(await screen.findByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
+
+        act(() => navigateTo(`/no/shop/return?token=${TOKEN}`));
+        await tick();
+
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return`);
+        expect(router.url).toBe('/no/shop/return');
+        expect(entryToken()).toBe(TOKEN);
+        expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
+    });
+
+    it('shows the older order on back to an older entry, and the newer one on forward', async () => {
+        openAt(`/no/shop/return?token=${OLDER}`);
+        render(await returnPage());
+        expect(await screen.findByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
+        act(() => navigateTo(`/no/shop/return?token=${TOKEN}`));
+        expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
+
+        await act(async () => {
+            window.history.back();
+            await new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+        });
+
+        expect(entryToken()).toBe(OLDER);
+        expect(await screen.findByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
+
+        await act(async () => {
+            window.history.forward();
+            await new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+        });
+
+        expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
+    });
 });
 
 describe('the pay page address', () => {
     it.each([
         ['before the page in the tree', true],
         ['after the page, as in the layout', false],
-    ])('is clean before the pixels load with consent given, with the pixels %s', async (_, pixelsFirst) => {
+    ])('is clean before the layout scripts load with consent given, with them %s', async (_, pixelsFirst) => {
         openAt(`/no/shop/pay/${TOKEN}`);
         const page = await payPage();
 
         render(pixelsFirst ? <>{pixels()}{page}</> : <>{page}{pixels()}</>);
         await bothPixelsStarted();
 
-        for (const load of pixelLoads) expect(load.href).toBe('http://localhost:3000/no/shop/pay');
-        expect(window.location.href).toBe('http://localhost:3000/no/shop/pay');
-        expect(window.sessionStorage.getItem(PAY_TOKEN_KEY)).toBe(TOKEN);
+        for (const load of pixelLoads) expect(load.href).toBe(`${ORIGIN}/no/shop/pay`);
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/pay`);
+        expect(entryToken()).toBe(TOKEN);
+    });
+
+    it('tells the router the clean address, so the language links follow it', async () => {
+        openAt(`/no/shop/pay/${TOKEN}`);
+
+        render(await payPage());
+        await tick();
+
+        expect(router.url).toBe('/no/shop/pay');
+        expect(window.history.state).toEqual({ ...ROUTER_KEYS, orderToken: TOKEN });
     });
 
     it('pays with the token from the page after the address is clean', async () => {
         openAt(`/no/shop/pay/${TOKEN}`);
         render(await payPage());
-        await waitFor(() => expect(window.location.href).toBe('http://localhost:3000/no/shop/pay'));
+        await tick();
         vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
 
         await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
@@ -215,27 +305,21 @@ describe('the pay page address', () => {
         await waitFor(() => expect(pixelLoads).toHaveLength(2));
 
         for (const load of pixelLoads) expect(load.href).not.toContain(TOKEN);
-        expect(window.location.href).toBe('http://localhost:3000/no/shop/pay');
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/pay`);
         expect(screen.getByRole('heading', { name: 'Lenken er ikke gyldig lenger. Ta kontakt med oss.' })).toBeInTheDocument();
-    });
-
-    it('still cleans the address when storage throws', async () => {
-        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
-        openAt(`/no/shop/pay/${TOKEN}`);
-
-        render(<>{pixels()}{await payPage()}</>);
-        await waitFor(() => expect(pixelLoads).toHaveLength(2));
-
-        for (const load of pixelLoads) expect(load.href).not.toContain(TOKEN);
-        expect(window.location.href).toBe('http://localhost:3000/no/shop/pay');
     });
 });
 
-describe('the pay page after a reload', () => {
-    it('opens the link kept for the tab with a full page load', async () => {
+describe('the pay page without the link in the address', () => {
+    function stubReplace() {
         const replace = vi.fn();
         vi.stubGlobal('location', { ...window.location, replace });
-        window.sessionStorage.setItem(PAY_TOKEN_KEY, 'a/b?c');
+        return replace;
+    }
+
+    it('opens the link kept in the entry with a full page load after a reload', async () => {
+        openAt('/no/shop/pay', { orderToken: 'a/b?c' });
+        const replace = stubReplace();
 
         render(await resumePage());
 
@@ -243,24 +327,53 @@ describe('the pay page after a reload', () => {
         expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     });
 
-    it('says the link is not valid when the tab kept none', async () => {
+    it('opens the older link on back to an older entry', async () => {
+        openAt('/no/shop/pay', { orderToken: OLDER });
+        nativePushState.call(window.history, { ...ROUTER_KEYS, orderToken: TOKEN }, '', '/no/shop/pay');
+        await act(async () => {
+            window.history.back();
+            await new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+        });
+        const replace = stubReplace();
+
+        render(await resumePage());
+
+        await waitFor(() => expect(replace).toHaveBeenCalledWith(`/no/shop/pay/${OLDER}`));
+    });
+
+    it('says the link is not valid for an entry without a link', async () => {
+        openAt('/no/shop/pay');
+        const replace = stubReplace();
+
         render(await resumePage());
 
         expect(await screen.findByRole('heading', { name: 'Lenken er ikke gyldig lenger. Ta kontakt med oss.' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Kontakt oss' })).toHaveAttribute('href', '/no/contact');
-    });
-
-    it('says the link is not valid when storage throws', async () => {
-        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
-
-        render(await resumePage());
-
-        expect(await screen.findByRole('heading', { name: 'Lenken er ikke gyldig lenger. Ta kontakt med oss.' })).toBeInTheDocument();
+        expect(replace).not.toHaveBeenCalled();
     });
 
     it('stays out of search results', async () => {
         const { generateMetadata } = await import('@/app/[locale]/shop/pay/page');
 
         expect((await generateMetadata({ params: Promise.resolve({ locale: 'no' }) })).robots).toEqual({ index: false, follow: false });
+    });
+});
+
+describe('links to the order pages', () => {
+    /** Every source file outside the tests. */
+    function sourceFiles(dir: string): string[] {
+        return readdirSync(dir).flatMap(name => {
+            const path = join(dir, name);
+            if (statSync(path).isDirectory()) return name === 'tests' ? [] : sourceFiles(path);
+            return /\.(ts|tsx)$/.test(name) ? [path] : [];
+        });
+    }
+
+    it('are never client navigations, since the pages are meant to be opened by a full page load', () => {
+        // href, Link, localeHref and router calls. The pay page reopens its link with location.replace, a full load.
+        const clientLink = /(href=\{?\s*[`'"][^`'"]*|localeHref\([^)]*|router\.(push|replace|prefetch)\([^)]*|redirect\([^)]*)\/shop\/(pay\/|return\?)/;
+        const found = sourceFiles(join(process.cwd(), 'src')).filter(file => clientLink.test(readFileSync(file, 'utf8')));
+
+        expect(found).toEqual([]);
     });
 });

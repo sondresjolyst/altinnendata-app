@@ -1,26 +1,46 @@
-// The order links the API sends carry a token that opens the order. The pages take it out of the address as they open,
-// and keep it in sessionStorage for this tab, so a reload still works.
+// Keeps an order link out of the address bar and the history once the page has it. The link's token moves into the
+// state of its history entry, which a reload and back or forward keep, so each entry keeps its own order.
 
-/** The sessionStorage key with the token of the last return page opened in this tab. */
-export const RETURN_TOKEN_KEY = 'shop-return-token';
+type EntryState = Record<string, unknown> & { orderToken?: unknown };
 
-/** The sessionStorage key with the token of the last pay link opened in this tab. */
-export const PAY_TOKEN_KEY = 'shop-pay-token';
-
-/** Keeps a token for this tab. Storage that is full or blocked keeps nothing, and the page still works until a reload. */
-export function rememberToken(key: string, token: string): void {
-    try {
-        window.sessionStorage.setItem(key, token);
-    } catch {
-        // Nothing is kept, so a reload shows the page without its order.
-    }
+/** An address that was cleaned, and the token it held. */
+export interface CleanedAddress {
+    clean: string;
+    token: string;
 }
 
-/** The token kept for this tab, or null when there is none or storage is blocked. */
-export function rememberedToken(key: string): string | null {
-    try {
-        return window.sessionStorage.getItem(key);
-    } catch {
-        return null;
-    }
+const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+/** The order token kept in the current history entry, or null when it has none. */
+export function entryOrderToken(): string | null {
+    const token = (window.history.state as EntryState | null)?.orderToken;
+    return typeof token === 'string' && token !== '' ? token : null;
+}
+
+/**
+ * Takes the token out of the current address and keeps it in the entry's state, with the router's own keys. `token`
+ * is the token in the path, and `cleanPath` the path without it. Without them, the `token` query parameter is the
+ * token, and the other parameters and the hash stay. Returns null when the address holds no token.
+ */
+export function cleanOrderAddress(token?: string, cleanPath?: string): CleanedAddress | null {
+    const url = new URL(window.location.href);
+    const found = token ?? url.searchParams.get('token');
+    if (!found) return null;
+    if (token && cleanPath) url.pathname = cleanPath;
+    url.searchParams.delete('token');
+    const clean = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState({ ...((window.history.state as EntryState | null) ?? {}), orderToken: found }, '', clean);
+    return { clean, token: found };
+}
+
+/**
+ * Tells the Next.js router about a cleaned address, so usePathname, useSearchParams and the language links follow it.
+ * The router patches replaceState in an effect that runs after the page's effects, so this waits a tick. The state has
+ * no `__NA` key, so the patch updates the router and copies its own keys into the state. Returns a cancel function.
+ */
+export function syncRouter({ clean, token }: CleanedAddress): () => void {
+    const timer = setTimeout(() => {
+        if (here() === clean) window.history.replaceState({ orderToken: token }, '', clean);
+    }, 0);
+    return () => clearTimeout(timer);
 }

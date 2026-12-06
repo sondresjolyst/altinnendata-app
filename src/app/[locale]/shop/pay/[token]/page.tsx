@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import PayLinkButton from '@/components/shop/PayLinkButton';
 import PayLinkInvalid from '@/components/shop/PayLinkInvalid';
 import CleanOrderAddress from '@/components/shop/CleanOrderAddress';
-import { PAY_TOKEN_KEY } from '@/lib/orderLinks';
 import { isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatOre } from '@/lib/format';
@@ -33,7 +32,7 @@ export default async function PayLinkPage({ params }: { params: Params }) {
     const text = getDictionary(locale).shop;
     const link = await publicGet<PayLinkInfo>(`/shop/pay/${encodeURIComponent(token)}`, { revalidate: 0 });
     // Takes the token out of the address as the page opens. The pay page without it opens this page again on a reload.
-    const cleanAddress = <CleanOrderAddress storageKey={PAY_TOKEN_KEY} token={token} cleanPath={`/${locale}/shop/pay`} />;
+    const cleanAddress = <CleanOrderAddress token={token} cleanPath={`/${locale}/shop/pay`} />;
 
     if (!link) {
         return (
