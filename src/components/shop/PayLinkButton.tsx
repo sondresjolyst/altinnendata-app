@@ -33,10 +33,11 @@ export default function PayLinkButton({ token, locale, buildTitle }: { token: st
     const pay = async () => {
         setFailure(null);
         setSubmitting(true);
-        // Before the call, so the hit has the call's time to leave before the redirect. The pay link has no build price.
-        trackPaymentInfo({ title: buildTitle });
         try {
             const { redirectUrl } = await ShopService.payWithLink(token);
+            // Only once the buyer really goes to Vipps. Google Analytics sends it with keepalive, so it outlives the
+            // page. The pay link has no build price.
+            trackPaymentInfo({ title: buildTitle });
             window.location.assign(redirectUrl);
         } catch (err) {
             const code = apiErrorCode(err);

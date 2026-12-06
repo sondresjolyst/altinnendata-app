@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { setConsent } from '@sjolystinnovation/app-kit/consent';
 import { auth, navigation, resetTestMocks } from '@sjolystinnovation/app-kit/testing';
+import { request } from '@sjolystinnovation/app-kit/api';
 import { nbCredentialsFormStrings as form } from '@sjolystinnovation/app-kit/locales/nb';
 import BuildsPage from '@/app/[locale]/builds/page';
 import Login from '@/app/[locale]/(auth)/login/page';
@@ -21,6 +22,13 @@ vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing'
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn() }));
 const shop = vi.hoisted(() => ({ payWithLink: vi.fn() }));
 vi.mock('@/services/shopService', () => ({ default: shop }));
+
+/** The Error the shop service throws when the API refuses a call. */
+const refusedWith = (status: number, data: object) =>
+    request(
+        () => Promise.reject(Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data } })),
+        'Failed',
+    ).catch((e: unknown) => e);
 
 /** Lets the timers and the promises of one render run. */
 const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
@@ -103,6 +111,31 @@ describe('view_item_list on the builds overview', () => {
         expect(gaEvents().map(event => event[1])).toEqual(['view_item_list']);
     });
 
+    it('sends it once Google Analytics starts after the list mounted, for the same mount', async () => {
+        setConsent({ marketing: true, ...CONSENT_OPTIONS });
+        render(await buildsPage());
+        await tick();
+        expect(gaEvents()).toEqual([]);
+
+        mountGoogleAnalytics();
+        await waitFor(() => expect(gaEvents()).toEqual([['event', 'view_item_list', { ...LIST, items: SHOWN_ITEMS }]]), { timeout: 2000 });
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+
+        expect(gaEvents().filter(event => event[1] === 'view_item_list')).toHaveLength(1);
+    });
+
+    it('stops trying once the visitor withdraws', async () => {
+        setConsent({ marketing: true, ...CONSENT_OPTIONS });
+        render(await buildsPage());
+        await tick();
+
+        act(() => { setConsent({ marketing: false, ...CONSENT_OPTIONS }); });
+        mountGoogleAnalytics();
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+
+        expect(gaEvents()).toEqual([]);
+    });
+
     it('sends it again for a new mount, such as a client navigation back to the list', async () => {
         acceptGoogleAnalytics();
         const items = [{ slug: 'gaming-pc', title: 'Gaming PC', priceNok: 12990 }];
@@ -130,6 +163,68 @@ describe('select_item on the builds overview', () => {
         ]);
     });
 
+    /** Listens on the card link, records whether its default action was left alone, then stops jsdom from following it. */
+    function watchDefault(link: HTMLElement, type: 'click' | 'auxclick') {
+        const seen: boolean[] = [];
+        link.addEventListener(type, event => {
+            seen.push(!event.defaultPrevented);
+            event.preventDefault();
+        });
+        return seen;
+    }
+
+    const select = (index: number, item: Record<string, unknown>) => [['event', 'select_item', { ...LIST, items: [{ ...item, index, quantity: 1 }] }]];
+
+    it('sends it once for Enter on a focused card, without holding up the link', async () => {
+        acceptGoogleAnalytics();
+        render(await buildsPage());
+        await tick();
+        const link = screen.getByRole('link', { name: /Gaming PC/ });
+        const followed = watchDefault(link, 'click');
+
+        link.focus();
+        await userEvent.keyboard('{Enter}');
+
+        expect(followed).toEqual([true]);
+        expect(gaEvents().slice(1)).toEqual(select(0, { item_id: 'gaming-pc', item_name: 'Gaming PC', price: 12990 }));
+    });
+
+    it.each([['Ctrl', { ctrlKey: true }], ['Cmd', { metaKey: true }]])('sends it once for a %s click, without holding up the link', async (_, keys) => {
+        acceptGoogleAnalytics();
+        render(await buildsPage());
+        await tick();
+        const link = screen.getByRole('link', { name: /Gaming PC/ });
+        const followed = watchDefault(link, 'click');
+
+        fireEvent.click(link, keys);
+
+        expect(followed).toEqual([true]);
+        expect(gaEvents().slice(1)).toEqual(select(0, { item_id: 'gaming-pc', item_name: 'Gaming PC', price: 12990 }));
+    });
+
+    it('sends it once for a middle-click, without holding up the link', async () => {
+        acceptGoogleAnalytics();
+        render(await buildsPage());
+        await tick();
+        const link = screen.getByRole('link', { name: /Solgt PC/ });
+        const followed = watchDefault(link, 'auxclick');
+
+        fireEvent(link, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+
+        expect(followed).toEqual([true]);
+        expect(gaEvents().slice(1)).toEqual(select(2, { item_id: 'sold-pc', item_name: 'Solgt PC', price: 7990 }));
+    });
+
+    it('sends nothing for a right-click', async () => {
+        acceptGoogleAnalytics();
+        render(await buildsPage());
+        await tick();
+
+        fireEvent(screen.getByRole('link', { name: /Solgt PC/ }), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 2 }));
+
+        expect(gaEvents().map(event => event[1])).toEqual(['view_item_list']);
+    });
+
     it('sends nothing for a click outside a card', async () => {
         acceptGoogleAnalytics();
         render(await buildsPage());
@@ -152,9 +247,19 @@ describe('select_item on the builds overview', () => {
 });
 
 describe('add_payment_info on the pay page', () => {
-    it('sends the payment step with the build title before the payment call', async () => {
+    const payment = ['event', 'add_payment_info', { payment_type: 'Vipps', items: [{ item_name: 'Spillmaskin', quantity: 1 }] }];
+
+    /** Stubs the redirect to Vipps and records what Google Analytics had got at that moment. */
+    function stubRedirect() {
+        const atRedirect: unknown[][][] = [];
+        const assign = vi.fn(() => { atRedirect.push(gaEvents()); });
+        vi.stubGlobal('location', { ...window.location, assign });
+        return { assign, atRedirect };
+    }
+
+    it('sends the payment step with the build title once the buyer goes to Vipps, right before the redirect', async () => {
         acceptGoogleAnalytics();
-        vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
+        const { assign, atRedirect } = stubRedirect();
         let sentBeforeCall: unknown[][] = [];
         shop.payWithLink.mockImplementation(() => {
             sentBeforeCall = gaEvents();
@@ -164,10 +269,27 @@ describe('add_payment_info on the pay page', () => {
 
         await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
 
-        await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
-        const payment = ['event', 'add_payment_info', { payment_type: 'Vipps', items: [{ item_name: 'Spillmaskin', quantity: 1 }] }];
-        expect(sentBeforeCall).toEqual([payment]);
+        await waitFor(() => expect(assign).toHaveBeenCalledWith('https://vipps.test/pay'));
+        expect(sentBeforeCall).toEqual([]);
+        expect(atRedirect).toEqual([[payment]]);
         expect(gaEvents()).toEqual([payment]);
+    });
+
+    it.each([
+        ['a link that is not valid', () => refusedWith(404, { message: 'No', code: 'paymentLinkInvalid' })],
+        ['a payment already in progress', () => refusedWith(409, { message: 'No', code: 'paymentInProgress' })],
+        ['an API that is down', () => Promise.resolve(new Error('Network Error'))],
+    ])('sends nothing for %s', async (_, error) => {
+        acceptGoogleAnalytics();
+        const { assign } = stubRedirect();
+        shop.payWithLink.mockRejectedValue(await error());
+        render(<PayLinkButton token="t" locale="no" buildTitle="Spillmaskin" />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
+
+        await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+        expect(assign).not.toHaveBeenCalled();
+        expect(gaEvents()).toEqual([]);
     });
 
     it('sends nothing without consent', async () => {
@@ -182,17 +304,19 @@ describe('add_payment_info on the pay page', () => {
         expect(gaEvents()).toEqual([]);
     });
 
-    it('sends the step again for each press, such as a retry after a failure', async () => {
+    it('sends the step once for a retry that goes to Vipps after a failed press', async () => {
         acceptGoogleAnalytics();
-        shop.payWithLink.mockRejectedValue(new Error('down'));
+        const { assign } = stubRedirect();
+        shop.payWithLink.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
         render(<PayLinkButton token="t" locale="no" buildTitle="Spillmaskin" />);
 
         await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
         await waitFor(() => expect(screen.getByRole('button', { name: 'Betal med Vipps' })).toBeEnabled());
+        expect(gaEvents()).toEqual([]);
         await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
-        await waitFor(() => expect(shop.payWithLink).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
 
-        expect(gaEvents().map(event => event[1])).toEqual(['add_payment_info', 'add_payment_info']);
+        expect(gaEvents()).toEqual([payment]);
     });
 });
 
@@ -231,6 +355,32 @@ describe('login', () => {
         await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
         expect(navigation.router.push).not.toHaveBeenCalled();
         expect(gaEvents()).toEqual([]);
+    });
+
+    it('sends nothing when next-auth refuses both tries for CSRF', async () => {
+        acceptGoogleAnalytics();
+
+        await signIn({ ok: true, url: 'http://localhost/api/auth/signin?csrf=true' });
+
+        await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+        expect(auth.signIn).toHaveBeenCalledTimes(2);
+        expect(navigation.router.push).not.toHaveBeenCalled();
+        expect(gaEvents()).toEqual([]);
+    });
+
+    it('sends login once when the CSRF retry signs in', async () => {
+        acceptGoogleAnalytics();
+        auth.signIn
+            .mockResolvedValueOnce({ ok: true, url: 'http://localhost/api/auth/signin?csrf=true' })
+            .mockResolvedValueOnce({ ok: true, url: 'http://localhost/no/admin' });
+        render(<DictionaryProvider locale="no"><Login /></DictionaryProvider>);
+        await userEvent.type(screen.getByLabelText(new RegExp(`^${form.email}`)), 'kari@example.no');
+        await userEvent.type(screen.getByLabelText(new RegExp(`^${form.password}`)), 'secret');
+        await userEvent.click(screen.getByRole('button', { name: form.signIn }));
+
+        await waitFor(() => expect(navigation.router.push).toHaveBeenCalledWith('/no/admin'));
+        expect(auth.signIn).toHaveBeenCalledTimes(2);
+        expect(gaEvents()).toEqual([['event', 'login', { method: 'password' }]]);
     });
 
     it('sends nothing without consent', async () => {

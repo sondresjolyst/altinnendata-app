@@ -159,12 +159,12 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
         // TikTok's Advanced Matching goes right above the event, as TikTok asks. The pixel hashes the values.
         identifyTikTok({ email: form.email, phoneNumber: toE164(form.phone) });
         trackInitiateCheckout(build.slug, total, build.priceNok, build.title);
-        // The Vipps button is the payment step too, so Google Analytics gets it at once.
-        trackPaymentInfo(build);
         try {
             // Left out entirely without marketing consent.
             const marketing = checkoutMarketing();
             const { redirectUrl } = await ShopService.checkout({ ...parsed.data, ...(marketing && { marketing }) });
+            // Only once the buyer really goes to Vipps. Google Analytics sends it with keepalive, so it outlives the page.
+            trackPaymentInfo(build);
             window.location.assign(redirectUrl);
         } catch (err) {
             const shown = apiFieldMessages(err);

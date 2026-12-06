@@ -229,11 +229,12 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
-    it('sends Google Analytics begin_checkout and add_payment_info with the build alone as the value before the checkout call', async () => {
+    it('sends begin_checkout before the checkout call and add_payment_info right before the redirect, with the build alone as the value', async () => {
         resetPixel();
         acceptGoogleAnalytics();
         const user = userEvent.setup();
-        const assign = vi.fn();
+        const atRedirect: unknown[][][] = [];
+        const assign = vi.fn(() => { atRedirect.push(gaEvents()); });
         vi.stubGlobal('location', { ...window.location, assign });
         let sentBeforeCheckout: unknown[][] = [];
         service.checkout.mockImplementation(() => {
@@ -256,8 +257,33 @@ describe('CheckoutForm', () => {
             'add_payment_info',
             { currency: 'NOK', value: 9990, payment_type: 'Vipps', items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 9990, quantity: 1 }] },
         ];
-        expect(sentBeforeCheckout).toEqual([beginCheckout, paymentInfo]);
+        expect(sentBeforeCheckout).toEqual([beginCheckout]);
+        expect(atRedirect).toEqual([[beginCheckout, paymentInfo]]);
         expect(gaEvents()).toEqual([beginCheckout, paymentInfo]);
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
+    it.each([
+        ['changed terms', () => refused(409, { message: 'x', code: 'termsChanged' })],
+        ['a field error', () => refused(400, { errors: { Phone: ['Use a Norwegian mobile number.'] } })],
+        ['a build that is gone', () => refused(409, { message: 'x', code: 'buildUnavailable' })],
+        ['Vipps being down', () => refused(502, { message: 'Bad gateway', code: 'paymentProviderUnavailable' })],
+    ])('sends no add_payment_info when the checkout fails with %s', async (_, error) => {
+        resetPixel();
+        acceptGoogleAnalytics();
+        const user = userEvent.setup();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        service.checkout.mockRejectedValue(await error());
+        service.config.mockResolvedValue({ buyButton: 'AdminsOnly', delivery, termsVersion: '2026-10-20T08:00:00.000000Z' });
+        renderForm();
+
+        await submitShipping(user);
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Betal med Vipps' })).toBeEnabled());
+        expect(assign).not.toHaveBeenCalled();
+        expect(gaEvents().map(event => event[1])).toEqual(['begin_checkout']);
         vi.unstubAllGlobals();
         resetPixel();
     }, 15_000);
