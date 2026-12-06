@@ -217,7 +217,7 @@
     "phone": "Telefon"
   },
   "consentBanner": {
-    "title": "Informasjonskapsler for markedsføring",
+    "title": "Informasjonskapsler for markedsføring og statistikk",
     "body": "Vi vil gjerne bruke Meta Pixel og TikTok Pixel til å måle annonsene våre og vise deg markedsføring hos Meta og TikTok, og Google Analytics til å se hvordan nettstedet brukes. De setter informasjonskapsler og sender Meta, TikTok og Google opplysninger om besøket ditt. Når du handler eller kontakter oss, sender Meta Pixel og TikTok Pixel også kontaktopplysningene dine. Du kan endre valget når som helst.",
     "cookiePolicy": "Les om informasjonskapsler",
     "accept": "Godta",

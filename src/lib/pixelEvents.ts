@@ -159,12 +159,13 @@ export function trackPurchaseOnce(order: OrderStatusInfo): boolean {
 
 /**
  * Google's purchase. Its value is the sum of the item prices without shipping, and shipping goes on its own. The order
- * status gives the build price apart only from APIs that send buildPriceInOre. Without it the total is the only amount
- * known, so it is the value, with no shipping and no item price. No tax is sent, since the order status has no VAT amount.
+ * status gives the build price apart only from APIs that send buildPriceInOre. Without it the purchase has no value and
+ * no shipping, since the total includes delivery and Google leaves that out of the value. No tax is sent, since the order
+ * status has no VAT amount.
  */
 function gaPurchase(order: OrderStatusInfo, totalNok: number, itemPriceNok: number | null): Record<string, unknown> {
     const items = gaItems(order.buildSlug, order.buildTitle, itemPriceNok);
-    if (itemPriceNok === null) return { transaction_id: order.reference, currency: CURRENCY, value: totalNok, items };
+    if (itemPriceNok === null) return { transaction_id: order.reference, currency: CURRENCY, items };
     // Rounded to øre, since kroner with decimals do not subtract exactly.
     const shipping = Math.round((totalNok - itemPriceNok) * 100) / 100;
     return { transaction_id: order.reference, currency: CURRENCY, value: itemPriceNok, ...(shipping > 0 ? { shipping } : {}), items };

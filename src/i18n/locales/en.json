@@ -217,7 +217,7 @@
     "phone": "Phone"
   },
   "consentBanner": {
-    "title": "Cookies for marketing",
+    "title": "Cookies for marketing and statistics",
     "body": "We would like to use Meta Pixel and TikTok Pixel to measure our ads and show you marketing on Meta and TikTok, and Google Analytics to see how the site is used. They set cookies and send Meta, TikTok and Google information about your visit. When you buy something or contact us, Meta Pixel and TikTok Pixel also send your contact details. You can change your choice at any time.",
     "cookiePolicy": "Read about cookies",
     "accept": "Accept",

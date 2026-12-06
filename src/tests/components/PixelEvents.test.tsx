@@ -623,11 +623,14 @@ async function reloadWithGoogleAnalytics() {
     await tick();
 }
 
-/** Google's purchase for the default order, whose build price is not known, so the total is the value. */
+/**
+ * Google's purchase for the default order, whose build price is not known. The total includes delivery, which Google
+ * leaves out of the value, so there is no value.
+ */
 const gaPurchase = (ref = reference) => [
     'event',
     'purchase',
-    { transaction_id: ref, currency: 'NOK', value: 12990.5, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', quantity: 1 }] },
+    { transaction_id: ref, currency: 'NOK', items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', quantity: 1 }] },
 ];
 
 describe('the Google Analytics events', () => {
@@ -681,7 +684,7 @@ describe('the Google Analytics events', () => {
         ]);
     });
 
-    it('send the total as the purchase value, with no shipping, when the build price is not known', () => {
+    it('send a purchase with no value and no shipping when the build price is not known, since the total includes delivery', () => {
         acceptGoogleAnalytics();
         const empty = `${reference}-NULL`;
 
@@ -689,6 +692,7 @@ describe('the Google Analytics events', () => {
         trackPurchaseOnce(order({ reference: empty, buildPriceInOre: null }));
 
         expect(gaEvents()).toEqual([gaPurchase(), gaPurchase(empty)]);
+        for (const event of gaEvents()) expect(event[2]).not.toHaveProperty('value');
     });
 
     it('name the item by the build title alone when the order status has no build slug', () => {
@@ -697,7 +701,7 @@ describe('the Google Analytics events', () => {
         trackPurchaseOnce(order({ buildSlug: undefined }));
 
         expect(gaEvents()).toEqual([
-            ['event', 'purchase', { transaction_id: reference, currency: 'NOK', value: 12990.5, items: [{ item_name: 'Gaming PC', quantity: 1 }] }],
+            ['event', 'purchase', { transaction_id: reference, currency: 'NOK', items: [{ item_name: 'Gaming PC', quantity: 1 }] }],
         ]);
     });
 

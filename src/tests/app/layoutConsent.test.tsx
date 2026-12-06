@@ -150,6 +150,13 @@ describe('the consent banner in the layout', () => {
         expect(dict.consentBanner.body).toContain('TikTok Pixel');
         expect(dict.consentBanner.body).toContain('Google Analytics');
     });
+
+    it.each([
+        ['no', no, 'Informasjonskapsler for markedsføring og statistikk'],
+        ['en', en, 'Cookies for marketing and statistics'],
+    ] as const)('gives the %s banner a title that covers the statistics too', (_, dict, title) => {
+        expect(dict.consentBanner.title).toBe(title);
+    });
 });
 
 describe('getMarketingConfig', () => {
