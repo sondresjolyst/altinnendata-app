@@ -170,3 +170,45 @@ function gaPurchase(order: OrderStatusInfo, totalNok: number, itemPriceNok: numb
     const shipping = Math.round((totalNok - itemPriceNok) * 100) / 100;
     return { transaction_id: order.reference, currency: CURRENCY, value: itemPriceNok, ...(shipping > 0 ? { shipping } : {}), items };
 }
+
+/** A build in a list, as Google Analytics' list events need it. */
+export interface ListedBuild {
+    slug: string;
+    title: string;
+    priceNok: number | null;
+}
+
+/** The builds overview, as Google Analytics names the list. The name stays English, so both languages count as one list. */
+export const BUILDS_LIST = { item_list_id: 'builds', item_list_name: 'Builds' } as const;
+
+/** Google Analytics' item for a build at `index` in a list, counted from 0. */
+const listItem = (build: ListedBuild, index: number) => ({
+    item_id: build.slug,
+    item_name: build.title,
+    ...(build.priceNok == null ? {} : { price: build.priceNok }),
+    index,
+    quantity: 1,
+});
+
+/** view_item_list to Google Analytics for the builds overview, in the order shown. Returns whether it was sent. */
+export function trackBuildList(builds: readonly ListedBuild[]): boolean {
+    return trackGoogleAnalytics('view_item_list', { ...BUILDS_LIST, items: builds.map(listItem) });
+}
+
+/** select_item to Google Analytics for a build clicked in the builds overview. */
+export function trackBuildSelect(build: ListedBuild, index: number): void {
+    trackGoogleAnalytics('select_item', { ...BUILDS_LIST, items: [listItem(build, index)] });
+}
+
+/**
+ * add_payment_info to Google Analytics when the buyer presses the Vipps button. The value is the build alone, as in
+ * begin_checkout, and is left out when the price is not known, such as on the pay page, which has only the total.
+ */
+export function trackPaymentInfo(build: { slug?: string | null; title?: string | null; priceNok?: number | null }): void {
+    trackGoogleAnalytics('add_payment_info', { ...gaPriced(build.priceNok), payment_type: 'Vipps', items: gaItems(build.slug, build.title, build.priceNok) });
+}
+
+/** login to Google Analytics after a sign-in succeeded. It carries only the method, never the user. */
+export function trackLogin(): void {
+    trackGoogleAnalytics('login', { method: 'password' });
+}

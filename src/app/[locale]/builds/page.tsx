@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import BuildCard from '@/components/BuildCard';
+import BuildListAnalytics from '@/components/BuildListAnalytics';
 import { Availability, BuildSummary } from '@/services/buildService';
 import { publicGet } from '@/lib/publicApi';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
@@ -38,6 +39,9 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
     const builds = await publicGet<BuildSummary[]>(`/builds?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] }) ?? [];
 
     const pageUrl = absoluteLocaleUrl(locale, '/builds');
+    // The builds in the order the groups show them, for Google Analytics' list events.
+    const shown = GROUPS.flatMap(group => builds.filter(build => build.availability === group.key))
+        .map(({ slug, title, priceNok }) => ({ slug, title, priceNok }));
 
     return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
@@ -54,7 +58,8 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
             {builds.length === 0 ? (
                 <p className="mt-10 text-gray-500">{dict.builds.empty}</p>
             ) : (
-                GROUPS.map(group => {
+                <BuildListAnalytics builds={shown}>
+                {GROUPS.map(group => {
                     const inGroup = builds.filter(build => build.availability === group.key);
                     if (inGroup.length === 0) return null;
 
@@ -66,7 +71,8 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
                             </div>
                         </section>
                     );
-                })
+                })}
+                </BuildListAnalytics>
             )}
         </div>
     );

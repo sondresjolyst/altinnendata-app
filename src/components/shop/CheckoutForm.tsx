@@ -14,7 +14,7 @@ import { formatPrice } from '@/lib/format';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import { canBuy } from '@/lib/shop';
 import { identifyTikTok } from '@sjolystinnovation/app-kit/consent';
-import { trackInitiateCheckout } from '@/lib/pixelEvents';
+import { trackInitiateCheckout, trackPaymentInfo } from '@/lib/pixelEvents';
 import { checkoutMarketing } from '@/lib/checkoutMarketing';
 import { toE164 } from '@/lib/phone';
 import VippsButtonArt, { VIPPS_BUTTON, VIPPS_DISABLED } from './VippsButtonArt';
@@ -159,6 +159,8 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
         // TikTok's Advanced Matching goes right above the event, as TikTok asks. The pixel hashes the values.
         identifyTikTok({ email: form.email, phoneNumber: toE164(form.phone) });
         trackInitiateCheckout(build.slug, total, build.priceNok, build.title);
+        // The Vipps button is the payment step too, so Google Analytics gets it at once.
+        trackPaymentInfo(build);
         try {
             // Left out entirely without marketing consent.
             const marketing = checkoutMarketing();

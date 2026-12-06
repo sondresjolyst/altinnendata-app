@@ -229,7 +229,7 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
-    it('sends a Google Analytics begin_checkout with the build alone as the value before the checkout call', async () => {
+    it('sends Google Analytics begin_checkout and add_payment_info with the build alone as the value before the checkout call', async () => {
         resetPixel();
         acceptGoogleAnalytics();
         const user = userEvent.setup();
@@ -251,8 +251,13 @@ describe('CheckoutForm', () => {
             'begin_checkout',
             { currency: 'NOK', value: 9990, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 9990, quantity: 1 }] },
         ];
-        expect(sentBeforeCheckout).toEqual([beginCheckout]);
-        expect(gaEvents()).toEqual([beginCheckout]);
+        const paymentInfo = [
+            'event',
+            'add_payment_info',
+            { currency: 'NOK', value: 9990, payment_type: 'Vipps', items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 9990, quantity: 1 }] },
+        ];
+        expect(sentBeforeCheckout).toEqual([beginCheckout, paymentInfo]);
+        expect(gaEvents()).toEqual([beginCheckout, paymentInfo]);
         vi.unstubAllGlobals();
         resetPixel();
     }, 15_000);
@@ -340,9 +345,10 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
-    it('sends no InitiateCheckout when client validation stops the submit', async () => {
+    it('sends no InitiateCheckout and no payment step when client validation stops the submit', async () => {
         resetPixel();
         const fbq = acceptPixel();
+        mountGoogleAnalytics();
         const user = userEvent.setup();
         renderForm();
 
@@ -352,6 +358,7 @@ describe('CheckoutForm', () => {
         expect(await screen.findByText('Du må godta salgsvilkårene.')).toBeInTheDocument();
         expect(service.checkout).not.toHaveBeenCalled();
         expect(events(fbq)).toEqual([]);
+        expect(gaEvents()).toEqual([]);
         resetPixel();
     }, 15_000);
 
