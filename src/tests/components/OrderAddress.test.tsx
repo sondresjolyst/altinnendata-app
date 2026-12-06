@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { StrictMode, useInsertionEffect } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MetaPixel, TikTokPixel, setConsent } from '@sjolystinnovation/app-kit/consent';
@@ -236,27 +237,99 @@ describe('the return page address', () => {
         expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
     });
 
-    it('shows the older order on back to an older entry, and the newer one on forward', async () => {
+    it('shows the older order on back to an older entry, and the newer one on forward, never the other entry\'s order', async () => {
         openAt(`/no/shop/return?token=${OLDER}`);
         render(await returnPage());
         expect(await screen.findByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
         act(() => navigateTo(`/no/shop/return?token=${TOKEN}`));
         expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
+        expect(orderStatus.mock.calls).toEqual([[OLDER], [TOKEN]]);
 
+        // The answer for the older entry waits, so the page has to show pending, not the newer order.
+        let answerOlder!: (order: OrderStatusInfo) => void;
+        orderStatus.mockImplementationOnce(() => new Promise(resolve => { answerOlder = resolve; }));
         await act(async () => {
             window.history.back();
             await new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
         });
+        await tick();
 
         expect(entryToken()).toBe(OLDER);
+        expect(screen.queryByRole('heading', { name: 'Betalingen er reservert' })).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Venter på Vipps' })).toBeInTheDocument();
+        expect(orderStatus.mock.calls).toEqual([[OLDER], [TOKEN], [OLDER]]);
+
+        await act(async () => { answerOlder(paid); });
         expect(await screen.findByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
 
+        let answerNewer!: (order: OrderStatusInfo) => void;
+        orderStatus.mockImplementationOnce(() => new Promise(resolve => { answerNewer = resolve; }));
         await act(async () => {
             window.history.forward();
             await new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
         });
+        await tick();
 
+        expect(screen.queryByRole('heading', { name: 'Betalingen er gjennomført' })).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Venter på Vipps' })).toBeInTheDocument();
+
+        await act(async () => { answerNewer(reserved); });
         expect(await screen.findByRole('heading', { name: 'Betalingen er reservert' })).toBeInTheDocument();
+        expect(orderStatus.mock.calls).toEqual([[OLDER], [TOKEN], [OLDER], [TOKEN]]);
+    });
+
+    it('tells the router the clean address under StrictMode, which runs the effects twice', async () => {
+        openAt(`/no/shop/return?token=${TOKEN}`);
+
+        render(<StrictMode>{await returnPage()}</StrictMode>);
+        await tick();
+
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return`);
+        expect(router.url).toBe('/no/shop/return');
+        expect(window.history.state).toEqual({ ...ROUTER_KEYS, orderToken: TOKEN });
+    });
+
+    it('is clean after the router writes its address with the token in an insertion effect of the same commit', async () => {
+        openAt(`/no/shop/return?token=${TOKEN}`);
+        // Stands in for the router's HistoryUpdater, which writes its canonical address as the page hydrates.
+        function HistoryUpdater() {
+            useInsertionEffect(() => {
+                nativeReplaceState.call(window.history, { ...ROUTER_KEYS }, '', `/no/shop/return?token=${TOKEN}`);
+            }, []);
+            return null;
+        }
+
+        render(<><HistoryUpdater />{await returnPage()}</>);
+
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return`);
+        expect(entryToken()).toBe(TOKEN);
+    });
+
+    it.each([
+        ['an empty token before the real one', `?token=&token=${TOKEN}`, '', TOKEN],
+        ['the token twice', `?token=${TOKEN}&token=${OLDER}`, '', TOKEN],
+        ['an empty token among other parameters', `?a=1&token=&b=2&token=${TOKEN}`, '?a=1&b=2', TOKEN],
+    ])('takes the first token that is not empty and removes every token parameter, with %s', async (_, query, rest, kept) => {
+        openAt(`/no/shop/return${query}`);
+
+        render(await returnPage());
+        await tick();
+
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return${rest}`);
+        expect(entryToken()).toBe(kept);
+        await waitFor(() => expect(orderStatus).toHaveBeenCalledWith(kept));
+        expect(orderStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('removes an empty token parameter and shows the failed state', async () => {
+        openAt('/no/shop/return?token=&utm_source=vipps');
+
+        render(await returnPage());
+
+        expect(await screen.findByRole('heading', { name: 'Betalingen ble ikke fullført' })).toBeInTheDocument();
+        expect(window.location.href).toBe(`${ORIGIN}/no/shop/return?utm_source=vipps`);
+        expect(entryToken()).toBeUndefined();
+        expect(orderStatus).not.toHaveBeenCalled();
     });
 });
 
@@ -327,18 +400,21 @@ describe('the pay page without the link in the address', () => {
         expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     });
 
-    it('opens the older link on back to an older entry', async () => {
+    it('opens the older link on back to an older entry while the page stays mounted', async () => {
         openAt('/no/shop/pay', { orderToken: OLDER });
-        nativePushState.call(window.history, { ...ROUTER_KEYS, orderToken: TOKEN }, '', '/no/shop/pay');
+        nativePushState.call(window.history, { ...ROUTER_KEYS }, '', '/no/shop/pay');
+        const replace = stubReplace();
+        render(await resumePage());
+        expect(await screen.findByRole('heading', { name: 'Lenken er ikke gyldig lenger. Ta kontakt med oss.' })).toBeInTheDocument();
+        expect(replace).not.toHaveBeenCalled();
+
         await act(async () => {
             window.history.back();
             await new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
         });
-        const replace = stubReplace();
 
-        render(await resumePage());
-
-        await waitFor(() => expect(replace).toHaveBeenCalledWith(`/no/shop/pay/${OLDER}`));
+        expect(replace).toHaveBeenCalledTimes(1);
+        expect(replace).toHaveBeenCalledWith(`/no/shop/pay/${OLDER}`);
     });
 
     it('says the link is not valid for an entry without a link', async () => {
@@ -359,21 +435,39 @@ describe('the pay page without the link in the address', () => {
     });
 });
 
-describe('links to the order pages', () => {
-    /** Every source file outside the tests. */
+describe('the order page paths in the source', () => {
+    const SRC = join(process.cwd(), 'src');
+    const TESTS = join(SRC, 'tests');
+
+    /** Every source file under src, without the tests directory. */
     function sourceFiles(dir: string): string[] {
         return readdirSync(dir).flatMap(name => {
             const path = join(dir, name);
-            if (statSync(path).isDirectory()) return name === 'tests' ? [] : sourceFiles(path);
-            return /\.(ts|tsx)$/.test(name) ? [path] : [];
+            if (statSync(path).isDirectory()) return path === TESTS ? [] : sourceFiles(path);
+            return /\.(ts|tsx|js|jsx|mdx)$/.test(name) ? [path] : [];
         });
     }
 
-    it('are never client navigations, since the pages are meant to be opened by a full page load', () => {
-        // href, Link, localeHref and router calls. The pay page reopens its link with location.replace, a full load.
-        const clientLink = /(href=\{?\s*[`'"][^`'"]*|localeHref\([^)]*|router\.(push|replace|prefetch)\([^)]*|redirect\([^)]*)\/shop\/(pay\/|return\?)/;
-        const found = sourceFiles(join(process.cwd(), 'src')).filter(file => clientLink.test(readFileSync(file, 'utf8')));
+    /**
+     * The files that may name the order pages: the two route pages, the API paths in the shop service, the component
+     * that cleans the address and the pay page that opens its link again with a full page load. A new file that names
+     * them, such as a link in the app, has to be looked at first, since the pages are meant to be opened by a full
+     * page load.
+     */
+    const ALLOWED = [
+        'app/[locale]/shop/pay/[token]/page.tsx',
+        'app/[locale]/shop/return/page.tsx',
+        'components/shop/CleanOrderAddress.tsx',
+        'components/shop/PayLinkResume.tsx',
+        'services/shopService.ts',
+    ];
 
-        expect(found).toEqual([]);
+    it('are named only in the files that are allowed to', () => {
+        const naming = sourceFiles(SRC)
+            .filter(file => /shop\/(pay|return)/.test(readFileSync(file, 'utf8')))
+            .map(file => relative(SRC, file).split(sep).join('/'))
+            .sort();
+
+        expect(naming).toEqual([...ALLOWED].sort());
     });
 });

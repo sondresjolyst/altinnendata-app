@@ -11,6 +11,11 @@ export interface CleanedAddress {
 
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
+/** The first token in a query that is not empty, or null. A link can repeat the parameter, such as `?token=&token=X`. */
+export function queryToken(params: URLSearchParams): string | null {
+    return params.getAll('token').find(value => value !== '') ?? null;
+}
+
 /** The order token kept in the current history entry, or null when it has none. */
 export function entryOrderToken(): string | null {
     const token = (window.history.state as EntryState | null)?.orderToken;
@@ -24,12 +29,18 @@ export function entryOrderToken(): string | null {
  */
 export function cleanOrderAddress(token?: string, cleanPath?: string): CleanedAddress | null {
     const url = new URL(window.location.href);
-    const found = token ?? url.searchParams.get('token');
-    if (!found) return null;
-    if (token && cleanPath) url.pathname = cleanPath;
+    const found = token ?? queryToken(url.searchParams);
+    const hadParam = url.searchParams.has('token');
+    // Every token parameter goes, also empty ones, before anything else is decided.
     url.searchParams.delete('token');
+    const state = (window.history.state as EntryState | null) ?? {};
+    if (!found) {
+        if (hadParam) window.history.replaceState(state, '', `${url.pathname}${url.search}${url.hash}`);
+        return null;
+    }
+    if (token && cleanPath) url.pathname = cleanPath;
     const clean = `${url.pathname}${url.search}${url.hash}`;
-    window.history.replaceState({ ...((window.history.state as EntryState | null) ?? {}), orderToken: found }, '', clean);
+    window.history.replaceState({ ...state, orderToken: found }, '', clean);
     return { clean, token: found };
 }
 

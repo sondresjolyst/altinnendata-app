@@ -14,11 +14,16 @@ export default function PayLinkResume({ locale }: { locale: Locale }) {
     const [missing, setMissing] = useState(false);
 
     useEffect(() => {
-        const token = entryOrderToken();
-        if (token) window.location.replace(`/${locale}/shop/pay/${encodeURIComponent(token)}`);
+        const open = () => {
+            const token = entryOrderToken();
+            if (token) window.location.replace(`/${locale}/shop/pay/${encodeURIComponent(token)}`);
+            else setMissing(true);
+        };
         // The history entry is read only in the browser, so the answer comes after the first render.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        else setMissing(true);
+        open();
+        // Back and forward to another entry of this page keep it mounted, so that entry is read too.
+        window.addEventListener('popstate', open);
+        return () => window.removeEventListener('popstate', open);
     }, [locale]);
 
     return missing ? <PayLinkInvalid locale={locale} /> : null;
