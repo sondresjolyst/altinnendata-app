@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import PayLinkButton from '@/components/shop/PayLinkButton';
-import { isLocale, localeHref } from '@/i18n/config';
+import PayLinkInvalid from '@/components/shop/PayLinkInvalid';
+import CleanOrderAddress from '@/components/shop/CleanOrderAddress';
+import { isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatOre } from '@/lib/format';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
@@ -30,17 +31,15 @@ export default async function PayLinkPage({ params }: { params: Params }) {
 
     const text = getDictionary(locale).shop;
     const link = await publicGet<PayLinkInfo>(`/shop/pay/${encodeURIComponent(token)}`, { revalidate: 0 });
+    // Takes the token out of the address as the page opens. The pay page without it opens this page again on a reload.
+    const cleanAddress = <CleanOrderAddress token={token} cleanPath={`/${locale}/shop/pay`} />;
 
     if (!link) {
         return (
-            <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
-                <h1 className="text-lg font-semibold text-gray-900">{text.payLink.invalid}</h1>
-                <div className="mt-6">
-                    <Link href={localeHref(locale, '/contact')} className="inline-block rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:brightness-95 transition">
-                        {text.payLink.contact}
-                    </Link>
-                </div>
-            </div>
+            <>
+                {cleanAddress}
+                <PayLinkInvalid locale={locale} />
+            </>
         );
     }
 
@@ -52,6 +51,7 @@ export default async function PayLinkPage({ params }: { params: Params }) {
 
     return (
         <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
+            {cleanAddress}
             <h1 className="text-3xl font-black text-gray-900 break-words">{text.payLink.title}</h1>
             <p className="mt-2 text-gray-700">{text.payLink.intro}</p>
             <dl className="mt-6 space-y-2 rounded-2xl border border-gray-200 p-4 text-sm">

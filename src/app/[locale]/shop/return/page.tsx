@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ShopReturn from '@/components/shop/ShopReturn';
+import CleanOrderAddress from '@/components/shop/CleanOrderAddress';
 import { isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { pageMetadata } from '@/lib/seo/site';
@@ -22,10 +23,14 @@ export default async function ShopReturnPage({ params }: { params: Params }) {
     const { locale } = await params;
     if (!isLocale(locale)) notFound();
 
-    // useSearchParams needs a Suspense boundary so the rest of the page can still render statically.
+    // useSearchParams needs a Suspense boundary so the rest of the page can still render statically. The address is
+    // cleaned outside it, so that happens as the page hydrates, not when the boundary renders later.
     return (
-        <Suspense fallback={null}>
-            <ShopReturn locale={locale} />
-        </Suspense>
+        <>
+            <CleanOrderAddress />
+            <Suspense fallback={null}>
+                <ShopReturn locale={locale} />
+            </Suspense>
+        </>
     );
 }
