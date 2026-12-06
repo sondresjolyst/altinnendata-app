@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
-import { setConsent } from '@sjolystinnovation/app-kit/consent';
+import { createElement } from 'react';
+import { act, render } from '@testing-library/react';
+import { GoogleAnalytics, setConsent } from '@sjolystinnovation/app-kit/consent';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 
 type PixelWindow = Window & { fbq?: unknown; _fbq?: unknown };
@@ -22,6 +24,7 @@ export function resetPixel() {
     delete (window as PixelWindow).fbq;
     delete (window as PixelWindow)._fbq;
     unloadTikTok();
+    unloadGoogleAnalytics();
     setConsent({ marketing: false, ...CONSENT_OPTIONS });
     window.localStorage.clear();
 }
@@ -59,3 +62,44 @@ export function unloadTikTok() {
 
 /** The events and identities ttq got, without the consent and page calls. */
 export const tikTokEvents = (ttq: ReturnType<typeof vi.fn>) => ttq.mock.calls.filter(call => call[0] === 'track' || call[0] === 'identify');
+
+type GoogleAnalyticsWindow = Window & { dataLayer?: unknown; gtag?: unknown } & Record<string, unknown>;
+
+/** A measurement ID that passes the check. */
+export const GA_ID = 'G-TEST123456';
+
+/**
+ * Mounts the real GoogleAnalytics, as the layout does, so trackGoogleAnalytics has a running tag to send to. It starts
+ * only once the visitor has accepted. Returns the render, so a test can unmount it.
+ */
+export function mountGoogleAnalytics(measurementId: string = GA_ID) {
+    let mounted: ReturnType<typeof render> | undefined;
+    act(() => {
+        mounted = render(createElement(GoogleAnalytics, { ...CONSENT_OPTIONS, measurementId }));
+    });
+    return mounted!;
+}
+
+/** The visitor accepts marketing and Google Analytics runs. Returns the render. */
+export function acceptGoogleAnalytics(measurementId: string = GA_ID) {
+    setConsent({ marketing: true, ...CONSENT_OPTIONS });
+    return mountGoogleAnalytics(measurementId);
+}
+
+/** Removes Google Analytics from the page: its dataLayer, gtag, opt-out flags and script. resetPixel does it too. */
+export function unloadGoogleAnalytics() {
+    const w = window as unknown as GoogleAnalyticsWindow;
+    delete w.dataLayer;
+    delete w.gtag;
+    for (const key of Object.keys(w)) if (key.startsWith('ga-disable-')) delete w[key];
+    for (const script of document.querySelectorAll('script[src^="https://www.googletagmanager.com/"]')) script.remove();
+}
+
+/** Every gtag command on the dataLayer, as arrays. */
+export const gaCommands = () => {
+    const layer = (window as unknown as GoogleAnalyticsWindow).dataLayer;
+    return Array.isArray(layer) ? layer.map(entry => Array.from(entry as ArrayLike<unknown>)) : [];
+};
+
+/** The events Google Analytics got, page_view included, without the consent, js and config commands. */
+export const gaEvents = () => gaCommands().filter(command => command[0] === 'event');

@@ -7,7 +7,7 @@ import ContactForm from '@/components/ContactForm';
 import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import type { Locale } from '@/i18n/config';
 import { CONSENT_OPTIONS } from '@/lib/consent';
-import { acceptPixel, acceptTikTok, events, loadPixel, loadTikTok, resetPixel, tikTokEvents } from '../pixel';
+import { acceptGoogleAnalytics, acceptPixel, acceptTikTok, events, gaEvents, loadPixel, loadTikTok, mountGoogleAnalytics, resetPixel, tikTokEvents } from '../pixel';
 
 const service = vi.hoisted(() => ({ send: vi.fn() }));
 
@@ -82,6 +82,45 @@ describe('ContactForm pixel events', () => {
         expect(tikTokEvents(ttq).filter(call => call[0] === 'track')).toEqual([['track', 'Lead']]);
         expect(fbq.mock.invocationCallOrder[0]).toBeGreaterThan(service.send.mock.invocationCallOrder[0]!);
         expect(Math.min(...ttq.mock.invocationCallOrder)).toBeGreaterThan(service.send.mock.invocationCallOrder[0]!);
+    });
+
+    it('sends generate_lead to Google Analytics with no parameters once the API took the message', async () => {
+        acceptGoogleAnalytics();
+        let sentBeforeApi: unknown[][] = [];
+        service.send.mockImplementation(() => {
+            sentBeforeApi = gaEvents();
+            return Promise.resolve(undefined);
+        });
+        const user = userEvent.setup();
+        renderForm('no');
+
+        await fill(user);
+        await send(user);
+
+        await waitFor(() => expect(gaEvents()).toEqual([['event', 'generate_lead']]));
+        expect(sentBeforeApi).toEqual([]);
+    });
+
+    it('sends nothing to Google Analytics without consent or when the API refuses the message', async () => {
+        mountGoogleAnalytics();
+        const user = userEvent.setup();
+        const first = renderForm('no');
+
+        await fill(user);
+        await send(user);
+        await waitFor(() => expect(service.send).toHaveBeenCalledTimes(1));
+        expect(gaEvents()).toEqual([]);
+        first.unmount();
+
+        acceptGoogleAnalytics();
+        service.send.mockRejectedValue(new Error('down'));
+        renderForm('no');
+        await fill(user);
+        await send(user);
+        await waitFor(() => expect(service.send).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+
+        expect(gaEvents()).toEqual([]);
     });
 
     it('identifies the sender to TikTok right before the Lead, with the email lowercased and the phone in E.164', async () => {

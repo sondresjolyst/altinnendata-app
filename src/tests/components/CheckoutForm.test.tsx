@@ -9,7 +9,7 @@ import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 import type { BuildDetail } from '@/services/buildService';
 import type { PublicDeliveryOption } from '@/services/shopService';
-import { acceptPixel, events, loadPixel, loadTikTok, resetPixel, tikTokEvents } from '../pixel';
+import { acceptGoogleAnalytics, acceptPixel, events, gaEvents, loadPixel, loadTikTok, mountGoogleAnalytics, resetPixel, tikTokEvents } from '../pixel';
 
 const service = vi.hoisted(() => ({ checkout: vi.fn(), config: vi.fn() }));
 const session = vi.hoisted(() => ({ roles: ['Admin'] as string[] }));
@@ -225,6 +225,52 @@ describe('CheckoutForm', () => {
 
         await waitFor(() => expect(assign).toHaveBeenCalled());
         expect(ttq).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
+    it('sends a Google Analytics begin_checkout with the build alone as the value before the checkout call', async () => {
+        resetPixel();
+        acceptGoogleAnalytics();
+        const user = userEvent.setup();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        let sentBeforeCheckout: unknown[][] = [];
+        service.checkout.mockImplementation(() => {
+            sentBeforeCheckout = gaEvents();
+            return Promise.resolve({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
+        });
+        renderForm();
+
+        await submitShipping(user);
+
+        await waitFor(() => expect(assign).toHaveBeenCalled());
+        // Google leaves delivery out of the value, so it is the build price, not the total of 10290.
+        const beginCheckout = [
+            'event',
+            'begin_checkout',
+            { currency: 'NOK', value: 9990, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 9990, quantity: 1 }] },
+        ];
+        expect(sentBeforeCheckout).toEqual([beginCheckout]);
+        expect(gaEvents()).toEqual([beginCheckout]);
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
+    it('sends nothing to Google Analytics without consent', async () => {
+        resetPixel();
+        mountGoogleAnalytics();
+        const user = userEvent.setup();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        service.checkout.mockResolvedValueOnce({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
+        renderForm();
+
+        await submitShipping(user);
+
+        await waitFor(() => expect(assign).toHaveBeenCalled());
+        expect(gaEvents()).toEqual([]);
+        expect((window as Window & { dataLayer?: unknown }).dataLayer).toBeUndefined();
         vi.unstubAllGlobals();
         resetPixel();
     }, 15_000);

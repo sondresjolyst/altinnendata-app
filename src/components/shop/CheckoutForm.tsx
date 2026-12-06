@@ -158,7 +158,7 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
         // Sent before the checkout call, so the pixels' requests have that call's time to leave before the redirect.
         // TikTok's Advanced Matching goes right above the event, as TikTok asks. The pixel hashes the values.
         identifyTikTok({ email: form.email, phoneNumber: toE164(form.phone) });
-        trackInitiateCheckout(build.slug, total, build.priceNok);
+        trackInitiateCheckout(build.slug, total, build.priceNok, build.title);
         try {
             // Left out entirely without marketing consent.
             const marketing = checkoutMarketing();

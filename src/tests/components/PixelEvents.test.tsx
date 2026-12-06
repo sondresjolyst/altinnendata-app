@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { MetaPixel, TikTokPixel, setConsent } from '@sjolystinnovation/app-kit/consent';
+import { GoogleAnalytics, MetaPixel, TikTokPixel, setConsent } from '@sjolystinnovation/app-kit/consent';
 import ViewContentPixel from '@/components/shop/ViewContentPixel';
 import ShopReturn from '@/components/shop/ShopReturn';
 import ShopService, { type OrderStatusInfo } from '@/services/shopService';
-import { PURCHASE_STORAGE_KEY, TIKTOK_PURCHASE_STORAGE_KEY, trackInitiateCheckout, trackPurchaseOnce, trackViewContent } from '@/lib/pixelEvents';
+import { GA_PURCHASE_STORAGE_KEY, PURCHASE_STORAGE_KEY, TIKTOK_PURCHASE_STORAGE_KEY, trackContact, trackInitiateCheckout, trackPurchaseOnce, trackViewContent } from '@/lib/pixelEvents';
 import { CONSENT_OPTIONS } from '@/lib/consent';
-import { acceptPixel, acceptTikTok, events, loadPixel, loadTikTok, resetPixel, tikTokEvents } from '../pixel';
+import { GA_ID, acceptGoogleAnalytics, acceptPixel, acceptTikTok, events, gaEvents, loadPixel, loadTikTok, mountGoogleAnalytics, resetPixel, tikTokEvents, unloadGoogleAnalytics } from '../pixel';
 
 vi.mock('next/navigation', () => ({
     usePathname: () => '/no/builds/gaming-pc',
@@ -42,6 +42,7 @@ const tick = () => act(async () => { await new Promise(resolve => setTimeout(res
 
 const stored = (key = PURCHASE_STORAGE_KEY) => JSON.parse(window.localStorage.getItem(key) ?? 'null') as string[] | null;
 const storedTikTok = () => stored(TIKTOK_PURCHASE_STORAGE_KEY);
+const storedGa = () => stored(GA_PURCHASE_STORAGE_KEY);
 
 const tikTokPurchase = (ref = reference, slug: string | null = 'gaming-pc') => [
     'track',
@@ -607,5 +608,283 @@ describe('the Purchase on the return page', () => {
 
         expect(fbq).not.toHaveBeenCalled();
         expect(stored()).toBeNull();
+    });
+});
+
+/**
+ * A reload: the modules start again with an empty page, and only localStorage remembers. Google Analytics starts again
+ * from the reloaded library, as the layout would, so the reloaded helpers have a running tag to send to.
+ */
+async function reloadWithGoogleAnalytics() {
+    vi.resetModules();
+    unloadGoogleAnalytics();
+    const consent = await import('@sjolystinnovation/app-kit/consent');
+    render(<consent.GoogleAnalytics {...CONSENT_OPTIONS} measurementId={GA_ID} />);
+    await tick();
+}
+
+/** Google's purchase for the default order, whose build price is not known, so the total is the value. */
+const gaPurchase = (ref = reference) => [
+    'event',
+    'purchase',
+    { transaction_id: ref, currency: 'NOK', value: 12990.5, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', quantity: 1 }] },
+];
+
+describe('the Google Analytics events', () => {
+    it('send view_item, begin_checkout, purchase and generate_lead in the shape of the ecommerce guide', () => {
+        acceptGoogleAnalytics();
+
+        expect(trackViewContent('gaming-pc', 12990, undefined, 'Gaming PC')).toEqual(['ga']);
+        trackInitiateCheckout('gaming-pc', 13290, 12990, 'Gaming PC');
+        expect(trackPurchaseOnce(order({ buildPriceInOre: 1269050 }))).toBe(true);
+        trackContact();
+
+        const item = { item_id: 'gaming-pc', item_name: 'Gaming PC', price: 12990, quantity: 1 };
+        expect(gaEvents()).toEqual([
+            ['event', 'view_item', { currency: 'NOK', value: 12990, items: [item] }],
+            // The value is the build alone. Google leaves delivery out of it.
+            ['event', 'begin_checkout', { currency: 'NOK', value: 12990, items: [item] }],
+            [
+                'event',
+                'purchase',
+                {
+                    transaction_id: reference,
+                    currency: 'NOK',
+                    value: 12690.5,
+                    shipping: 300,
+                    items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 12690.5, quantity: 1 }],
+                },
+            ],
+            ['event', 'generate_lead'],
+        ]);
+        expect(storedGa()).toEqual([reference]);
+    });
+
+    it('send no page_view of their own, since Google Analytics counts page views itself', () => {
+        acceptGoogleAnalytics();
+
+        trackViewContent('gaming-pc', 12990);
+        trackPurchaseOnce(order());
+
+        expect(gaEvents().map(event => event[1])).toEqual(['view_item', 'purchase']);
+    });
+
+    it('leave out the value, the price and the name when they are not known', () => {
+        acceptGoogleAnalytics();
+
+        trackViewContent('gaming-pc', null);
+        trackInitiateCheckout('gaming-pc', 300);
+
+        expect(gaEvents()).toEqual([
+            ['event', 'view_item', { items: [{ item_id: 'gaming-pc', quantity: 1 }] }],
+            ['event', 'begin_checkout', { items: [{ item_id: 'gaming-pc', quantity: 1 }] }],
+        ]);
+    });
+
+    it('send the total as the purchase value, with no shipping, when the build price is not known', () => {
+        acceptGoogleAnalytics();
+        const empty = `${reference}-NULL`;
+
+        trackPurchaseOnce(order());
+        trackPurchaseOnce(order({ reference: empty, buildPriceInOre: null }));
+
+        expect(gaEvents()).toEqual([gaPurchase(), gaPurchase(empty)]);
+    });
+
+    it('name the item by the build title alone when the order status has no build slug', () => {
+        acceptGoogleAnalytics();
+
+        trackPurchaseOnce(order({ buildSlug: undefined }));
+
+        expect(gaEvents()).toEqual([
+            ['event', 'purchase', { transaction_id: reference, currency: 'NOK', value: 12990.5, items: [{ item_name: 'Gaming PC', quantity: 1 }] }],
+        ]);
+    });
+
+    it('send no shipping for an order without a delivery cost', () => {
+        acceptGoogleAnalytics();
+
+        trackPurchaseOnce(order({ buildPriceInOre: 1299050, deliveryMethod: 'Pickup' }));
+
+        expect(gaEvents()).toEqual([
+            [
+                'event',
+                'purchase',
+                { transaction_id: reference, currency: 'NOK', value: 12990.5, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 12990.5, quantity: 1 }] },
+            ],
+        ]);
+    });
+
+    it('load nothing and send nothing without consent', () => {
+        mountGoogleAnalytics();
+
+        expect(trackViewContent('gaming-pc', 12990)).toEqual([]);
+        trackInitiateCheckout('gaming-pc', 13290, 12990);
+        trackContact();
+        expect(trackPurchaseOnce(order())).toBe(false);
+
+        expect((window as Window & { dataLayer?: unknown }).dataLayer).toBeUndefined();
+        expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
+        expect(storedGa()).toBeNull();
+    });
+
+    it('send nothing with consent before Google Analytics has started', () => {
+        setConsent({ marketing: true, ...CONSENT_OPTIONS });
+
+        expect(trackViewContent('gaming-pc', 12990)).toEqual([]);
+        expect(trackPurchaseOnce(order())).toBe(false);
+
+        expect(gaEvents()).toEqual([]);
+        expect(storedGa()).toBeNull();
+    });
+
+    it.each(['UA-12345678', 'g-test123456', 'G-ABC', `G-${'A'.repeat(21)}`, 'G-TEST 123456'])('keep Google Analytics off with the ID %s', id => {
+        acceptGoogleAnalytics(id);
+
+        expect(trackViewContent('gaming-pc', 12990)).toEqual([]);
+        expect(trackPurchaseOnce(order())).toBe(false);
+        expect((window as Window & { dataLayer?: unknown }).dataLayer).toBeUndefined();
+    });
+
+    it('stop sending once the visitor withdraws', () => {
+        acceptGoogleAnalytics();
+
+        act(() => { setConsent({ marketing: false, ...CONSENT_OPTIONS }); });
+
+        expect(trackViewContent('gaming-pc', 12990)).toEqual([]);
+        expect(trackPurchaseOnce(order())).toBe(false);
+        expect(gaEvents()).toEqual([]);
+        expect(storedGa()).toBeNull();
+    });
+
+    it('record a purchase only once it was really sent, and send it once', () => {
+        setConsent({ marketing: true, ...CONSENT_OPTIONS });
+
+        expect(trackPurchaseOnce(order())).toBe(false);
+        expect(storedGa()).toBeNull();
+
+        mountGoogleAnalytics();
+        expect(trackPurchaseOnce(order())).toBe(true);
+        expect(trackPurchaseOnce(order())).toBe(false);
+
+        expect(gaEvents()).toEqual([gaPurchase()]);
+        expect(storedGa()).toEqual([reference]);
+    });
+
+    it('send the purchase to Google Analytics once it starts, when only the Meta Pixel sent it before', () => {
+        acceptPixel();
+        expect(trackPurchaseOnce(order())).toBe(true);
+        expect(storedGa()).toBeNull();
+
+        mountGoogleAnalytics();
+        expect(trackPurchaseOnce(order())).toBe(true);
+        expect(trackPurchaseOnce(order())).toBe(false);
+
+        expect(gaEvents()).toEqual([gaPurchase()]);
+        expect(stored()).toEqual([reference]);
+    });
+
+    it('does not let another stored purchase count for Google Analytics across a reload', async () => {
+        acceptPixel();
+        loadTikTok();
+        trackPurchaseOnce(order());
+
+        await reloadWithGoogleAnalytics();
+        const reloaded = await import('@/lib/pixelEvents');
+
+        expect(reloaded.trackPurchaseOnce(order())).toBe(true);
+        expect(reloaded.trackPurchaseOnce(order())).toBe(false);
+        expect(gaEvents()).toEqual([gaPurchase()]);
+    });
+
+    it('send a purchase once across a reload, when only localStorage remembers it', async () => {
+        acceptGoogleAnalytics();
+        trackPurchaseOnce(order());
+
+        await reloadWithGoogleAnalytics();
+        const reloaded = await import('@/lib/pixelEvents');
+
+        expect(reloaded.trackPurchaseOnce(order())).toBe(false);
+        expect(gaEvents()).toEqual([]);
+        // The same order with a new reference still goes out, so the reloaded tag does run.
+        expect(reloaded.trackPurchaseOnce(order({ reference: `${reference}-NEW` }))).toBe(true);
+    });
+
+    it('keep a purchase from this page load when storage is broken', () => {
+        acceptGoogleAnalytics();
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+
+        expect(trackPurchaseOnce(order())).toBe(true);
+        expect(trackPurchaseOnce(order())).toBe(false);
+
+        setItem.mockRestore();
+        expect(gaEvents()).toHaveLength(1);
+    });
+});
+
+describe('ViewContentPixel with Google Analytics', () => {
+    it('sends view_item with the build title after the layout tag starts in the same commit', async () => {
+        setConsent({ marketing: true, ...CONSENT_OPTIONS });
+
+        render(
+            <>
+                <ViewContentPixel slug="gaming-pc" priceNok={12990} title="Gaming PC" />
+                <GoogleAnalytics {...CONSENT_OPTIONS} measurementId={GA_ID} />
+            </>,
+        );
+        await tick();
+
+        expect(gaEvents()).toEqual([
+            ['event', 'view_item', { currency: 'NOK', value: 12990, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 12990, quantity: 1 }] }],
+        ]);
+    });
+
+    it('sends nothing until the visitor accepts, and then once', async () => {
+        render(
+            <>
+                <ViewContentPixel slug="gaming-pc" priceNok={12990} title="Gaming PC" />
+                <GoogleAnalytics {...CONSENT_OPTIONS} measurementId={GA_ID} />
+            </>,
+        );
+        await tick();
+        expect(gaEvents()).toEqual([]);
+
+        act(() => { setConsent({ marketing: true, ...CONSENT_OPTIONS }); });
+        await tick();
+
+        expect(gaEvents().map(event => event[1])).toEqual(['view_item']);
+    });
+});
+
+describe('the Purchase on the return page with Google Analytics', () => {
+    it('fires once across a remount and a reload', async () => {
+        acceptGoogleAnalytics();
+        orderStatus.mockResolvedValue(order());
+
+        const first = render(<ShopReturn locale="no" />);
+        await waitFor(() => expect(gaEvents()).toEqual([gaPurchase()]));
+        first.unmount();
+
+        await reloadWithGoogleAnalytics();
+        const { default: Reloaded } = await import('@/components/shop/ShopReturn');
+        render(<Reloaded locale="no" />);
+        await tick();
+        await tick();
+
+        expect(orderStatus.mock.calls.length).toBeGreaterThanOrEqual(2);
+        expect(gaEvents()).toEqual([]);
+        expect(storedGa()).toEqual([reference]);
+    });
+
+    it('fires nothing when the visitor rejected', async () => {
+        mountGoogleAnalytics();
+        orderStatus.mockResolvedValue(order());
+
+        render(<ShopReturn locale="no" />);
+        await tick();
+        await tick();
+
+        expect(gaEvents()).toEqual([]);
+        expect(storedGa()).toBeNull();
     });
 });

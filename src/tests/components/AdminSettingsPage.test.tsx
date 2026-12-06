@@ -160,13 +160,13 @@ const refusedPixelId = (errors: Record<string, string[]> = { metaPixelId: ['The 
 
 describe('the marketing section', () => {
     beforeEach(() => {
-        marketing.getSettings.mockReset().mockResolvedValue({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9' });
+        marketing.getSettings.mockReset().mockResolvedValue({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-ABC123DEF4' });
         marketing.updateSettings.mockReset();
     });
 
     it.each([
-        ['no', 'Markedsføring', 'Meta Pixel-ID', /Meta Events Manager under Datasett/, 'TikTok Pixel-ID', /TikTok Events Manager under Data Sources\. Den består av store bokstaver og tall\./, 'Meta Pixel og TikTok Pixel lastes bare etter at den besøkende har godtatt markedsføring i samtykkebanneret.'],
-        ['en', 'Marketing', 'Meta Pixel ID', /Meta Events Manager under Datasets/, 'TikTok Pixel ID', /TikTok Events Manager under Data Sources\. It has capital letters and digits\./, 'The Meta Pixel and the TikTok Pixel load only after the visitor has accepted marketing in the consent banner.'],
+        ['no', 'Markedsføring', 'Meta Pixel-ID', /Meta Events Manager under Datasett/, 'TikTok Pixel-ID', /TikTok Events Manager under Data Sources\. Den består av store bokstaver og tall\./, 'Meta Pixel, TikTok Pixel og Google Analytics lastes bare etter at den besøkende har godtatt markedsføring i samtykkebanneret.'],
+        ['en', 'Marketing', 'Meta Pixel ID', /Meta Events Manager under Datasets/, 'TikTok Pixel ID', /TikTok Events Manager under Data Sources\. It has capital letters and digits\./, 'The Meta Pixel, the TikTok Pixel and Google Analytics load only after the visitor has accepted marketing in the consent banner.'],
     ] as const)('shows the saved IDs with where to find them and that the pixels wait for consent (%s)', async (locale, title, label, hint, tikTokLabel, tikTokHint, note) => {
         renderPage(locale);
 
@@ -211,7 +211,7 @@ describe('the marketing section', () => {
         await userEvent.type(field, ' 987654321 ');
         await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
 
-        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '987654321', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9' }));
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '987654321', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-ABC123DEF4' }));
         expect(field).toHaveValue('987654321');
         expect(field).not.toHaveAttribute('aria-invalid');
     });
@@ -225,7 +225,7 @@ describe('the marketing section', () => {
         await userEvent.clear(field);
         await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
 
-        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9' }));
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-ABC123DEF4' }));
         expect(field).toHaveValue('');
     });
 
@@ -268,7 +268,7 @@ describe('the marketing section', () => {
         await userEvent.type(field, ' D1E2F3G4H5I6J7K8L9M0 ');
         await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
 
-        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: 'D1E2F3G4H5I6J7K8L9M0' }));
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: 'D1E2F3G4H5I6J7K8L9M0', googleAnalyticsId: 'G-ABC123DEF4' }));
         expect(field).toHaveValue('D1E2F3G4H5I6J7K8L9M0');
         expect(field).not.toHaveAttribute('aria-invalid');
     });
@@ -282,7 +282,7 @@ describe('the marketing section', () => {
         await userEvent.clear(field);
         await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
 
-        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: '' }));
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: '', googleAnalyticsId: 'G-ABC123DEF4' }));
         expect(field).toHaveValue('');
     });
 
@@ -344,6 +344,94 @@ describe('the marketing section', () => {
         expect(screen.getByLabelText(metaLabel)).not.toHaveAttribute('aria-invalid');
     });
 
+    it.each([
+        ['no', 'Google Analytics-måle-ID', /Google Analytics under Administrator, Datastrømmer\. Den begynner med G-\./, 'Meta Pixel, TikTok Pixel og Google Analytics lastes bare'],
+        ['en', 'Google Analytics measurement ID', /Google Analytics under Admin, Data streams\. It starts with G-\./, 'The Meta Pixel, the TikTok Pixel and Google Analytics load only'],
+    ] as const)('shows the saved Google Analytics ID with where to find it and that it waits for consent (%s)', async (locale, label, hint, note) => {
+        renderPage(locale);
+
+        const field = await screen.findByLabelText(label);
+        await waitFor(() => expect(field).toHaveValue('G-ABC123DEF4'));
+        expect(field).toHaveAccessibleDescription(expect.stringMatching(hint));
+        expect(field).toHaveAccessibleDescription(expect.stringContaining(note));
+    });
+
+    it('saves the trimmed Google Analytics ID with the pixel IDs, since the API replaces the whole setting', async () => {
+        marketing.updateSettings.mockResolvedValue({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-XYZ9876543' });
+        renderPage('no');
+        const field = await screen.findByLabelText('Google Analytics-måle-ID');
+        await waitFor(() => expect(field).toBeEnabled());
+
+        await userEvent.clear(field);
+        await userEvent.type(field, ' G-XYZ9876543 ');
+        await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
+
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-XYZ9876543' }));
+        expect(field).toHaveValue('G-XYZ9876543');
+        expect(field).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('turns Google Analytics off with an empty field', async () => {
+        marketing.updateSettings.mockResolvedValue({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: null });
+        renderPage('no');
+        const field = await screen.findByLabelText('Google Analytics-måle-ID');
+        await waitFor(() => expect(field).toBeEnabled());
+
+        await userEvent.clear(field);
+        await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
+
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: '' }));
+        expect(field).toHaveValue('');
+    });
+
+    it('shows an empty Google Analytics field and sends it empty when the API has no Google Analytics ID', async () => {
+        marketing.getSettings.mockReset().mockResolvedValue({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9' });
+        marketing.updateSettings.mockResolvedValue({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: null });
+        renderPage('no');
+        const field = await screen.findByLabelText('Google Analytics-måle-ID');
+        await waitFor(() => expect(field).toBeEnabled());
+        expect(field).toHaveValue('');
+
+        await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
+
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: '' }));
+    });
+
+    it.each(['g-abc123def4', 'G-ABC', `G-${'A'.repeat(21)}`, 'UA-12345678', 'G-ABC 123', 'ABC123DEF4'])('refuses the Google Analytics ID %s before sending it, without changing it', async value => {
+        renderPage('no');
+        const field = await screen.findByLabelText('Google Analytics-måle-ID');
+        await waitFor(() => expect(field).toBeEnabled());
+
+        await userEvent.clear(field);
+        await userEvent.type(field, value);
+        await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
+
+        expect(field).toHaveAccessibleDescription(expect.stringMatching(/Google Analytics-måle-ID-en må være G- fulgt av 4 til 20 store bokstaver og tall\.$/));
+        expect(field).toHaveAttribute('aria-invalid', 'true');
+        expect(field).toHaveValue(value);
+        expect(screen.getByLabelText('Meta Pixel-ID')).not.toHaveAttribute('aria-invalid');
+        expect(screen.getByLabelText('TikTok Pixel-ID')).not.toHaveAttribute('aria-invalid');
+        expect(marketing.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['no', 'Google Analytics-måle-ID', 'Meta Pixel-ID', 'Lagre markedsføring', /Google Analytics-måle-ID-en må være G- fulgt av 4 til 20 store bokstaver og tall\.$/],
+        ['en', 'Google Analytics measurement ID', 'Meta Pixel ID', 'Save marketing', /The Google Analytics measurement ID must be G- followed by 4 to 20 capital letters and digits\.$/],
+    ] as const)('shows the API error for the Google Analytics ID on its field in the page language (%s)', async (locale, label, metaLabel, save, message) => {
+        marketing.updateSettings.mockRejectedValueOnce(
+            await refusedPixelId({ googleAnalyticsId: ['The Google Analytics measurement ID must be G- followed by 4 to 20 capital letters and digits.'] }),
+        );
+        renderPage(locale);
+        const field = await screen.findByLabelText(label);
+        await waitFor(() => expect(field).toBeEnabled());
+
+        await userEvent.click(screen.getByRole('button', { name: save }));
+
+        await waitFor(() => expect(field).toHaveAccessibleDescription(expect.stringMatching(message)));
+        expect(field).toHaveAttribute('aria-invalid', 'true');
+        expect(screen.getByLabelText(metaLabel)).not.toHaveAttribute('aria-invalid');
+    });
+
     it('marks no field when the save fails for another reason', async () => {
         marketing.updateSettings.mockRejectedValueOnce(new Error('Network Error'));
         renderPage('no');
@@ -361,7 +449,7 @@ describe('the marketing section', () => {
 describe('the server tokens in the marketing section', () => {
     const META_TOKEN = 'EAAB' + 'x'.repeat(40);
     const TIKTOK_TOKEN = 'tt' + '9'.repeat(30);
-    const IDS = { metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9' };
+    const IDS = { metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-ABC123DEF4' };
 
     beforeEach(() => {
         marketing.getSettings.mockReset().mockResolvedValue({ ...IDS, metaCapiTokenSet: true, tikTokEventsTokenSet: false });
@@ -505,8 +593,8 @@ describe('the server tokens in the marketing section', () => {
 
     it('sends the IDs from the last save, not the ones first loaded', async () => {
         marketing.updateSettings
-            .mockResolvedValueOnce({ metaPixelId: '987654321', tikTokPixelId: IDS.tikTokPixelId, metaCapiTokenSet: true, tikTokEventsTokenSet: false })
-            .mockResolvedValueOnce({ metaPixelId: '987654321', tikTokPixelId: IDS.tikTokPixelId, metaCapiTokenSet: false, tikTokEventsTokenSet: false });
+            .mockResolvedValueOnce({ ...IDS, metaPixelId: '987654321', metaCapiTokenSet: true, tikTokEventsTokenSet: false })
+            .mockResolvedValueOnce({ ...IDS, metaPixelId: '987654321', metaCapiTokenSet: false, tikTokEventsTokenSet: false });
         await loadedPage();
         const pixel = screen.getByLabelText('Meta Pixel-ID');
         await userEvent.clear(pixel);
@@ -518,7 +606,7 @@ describe('the server tokens in the marketing section', () => {
         await removeMetaToken();
 
         await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledTimes(2));
-        expect(marketing.updateSettings).toHaveBeenLastCalledWith({ metaPixelId: '987654321', tikTokPixelId: IDS.tikTokPixelId, metaCapiToken: '' });
+        expect(marketing.updateSettings).toHaveBeenLastCalledWith({ ...IDS, metaPixelId: '987654321', metaCapiToken: '' });
     });
 
     it('moves focus to Ja, fjern when the confirm step opens and back to Fjern on Avbryt', async () => {
