@@ -7,10 +7,14 @@ import { Alert } from '@sjolystinnovation/app-kit/ui';
 import { localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import ShopService from '@/services/shopService';
+import { trackPaymentInfo } from '@/lib/pixelEvents';
 import VippsButtonArt, { VIPPS_BUTTON, VIPPS_DISABLED } from './VippsButtonArt';
 
-/** The Vipps button on the pay page. It starts a new payment for the order and sends the buyer to Vipps. */
-export default function PayLinkButton({ token, locale }: { token: string; locale: Locale }) {
+/**
+ * The Vipps button on the pay page. It starts a new payment for the order and sends the buyer to Vipps. The build title
+ * names the item in Google Analytics' payment step.
+ */
+export default function PayLinkButton({ token, locale, buildTitle }: { token: string; locale: Locale; buildTitle?: string }) {
     const dict = getDictionary(locale);
     const text = dict.shop.payLink;
     const [submitting, setSubmitting] = useState(false);
@@ -31,6 +35,9 @@ export default function PayLinkButton({ token, locale }: { token: string; locale
         setSubmitting(true);
         try {
             const { redirectUrl } = await ShopService.payWithLink(token);
+            // Only once the buyer really goes to Vipps. Google Analytics sends it with keepalive, so it outlives the
+            // page. The pay link has no build price.
+            trackPaymentInfo({ title: buildTitle });
             window.location.assign(redirectUrl);
         } catch (err) {
             const code = apiErrorCode(err);

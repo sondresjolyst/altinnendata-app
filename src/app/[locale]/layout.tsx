@@ -11,7 +11,7 @@ import { Branding } from "@/services/brandingService";
 import { LOCALES, LOCALE_TAGS, isLocale, localeHref, type Locale } from "@/i18n/config";
 import { siteMetadata, organizationNode, webSiteNode } from "@/lib/seo/site";
 import { JsonLd } from "@sjolystinnovation/app-kit/seo";
-import { ConsentBanner, MetaPixel, TikTokPixel } from "@sjolystinnovation/app-kit/consent";
+import { ConsentBanner, GoogleAnalytics, MetaPixel, TikTokPixel } from "@sjolystinnovation/app-kit/consent";
 import { getCompanyInfo } from "@/lib/companyInfo";
 import { getMarketingConfig } from "@/lib/marketing";
 import { CONSENT_LOG_ENDPOINT, CONSENT_OPTIONS } from "@/lib/consent";
@@ -43,14 +43,14 @@ export default async function LocaleLayout({
     if (!isLocale(locale)) notFound();
 
     const dict = getDictionary(locale);
-    const [branding, company, { metaPixelId, tikTokPixelId }] = await Promise.all([
+    const [branding, company, { metaPixelId, tikTokPixelId, googleAnalyticsId }] = await Promise.all([
         publicGetOptional<Branding>("/branding", { tags: [REVALIDATE_TARGETS.branding] }),
         getCompanyInfo(),
         getMarketingConfig(),
     ]);
-    // getMarketingConfig gives only valid IDs. Without a pixel there is nothing to consent to, so no banner and no
-    // cookie settings link.
-    const marketing = metaPixelId !== null || tikTokPixelId !== null;
+    // getMarketingConfig gives only valid IDs. Without a marketing tool there is nothing to consent to, so no banner and
+    // no cookie settings link.
+    const marketing = metaPixelId !== null || tikTokPixelId !== null || googleAnalyticsId !== null;
 
     return (
         <html lang={LOCALE_TAGS[locale as Locale]}>
@@ -84,6 +84,8 @@ export default async function LocaleLayout({
                                 {/* autoConfig leaves Meta's automatic events on, such as button clicks. */}
                                 {metaPixelId && <MetaPixel {...CONSENT_OPTIONS} pixelId={metaPixelId} autoConfig />}
                                 {tikTokPixelId && <TikTokPixel {...CONSENT_OPTIONS} pixelId={tikTokPixelId} />}
+                                {/* It sends its own page views, also on client navigations, so the app sends none. */}
+                                {googleAnalyticsId && <GoogleAnalytics {...CONSENT_OPTIONS} measurementId={googleAnalyticsId} />}
                             </>
                         )}
                     </Providers>

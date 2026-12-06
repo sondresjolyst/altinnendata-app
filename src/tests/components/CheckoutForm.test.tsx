@@ -9,7 +9,7 @@ import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 import type { BuildDetail } from '@/services/buildService';
 import type { PublicDeliveryOption } from '@/services/shopService';
-import { acceptPixel, events, loadPixel, loadTikTok, resetPixel, tikTokEvents } from '../pixel';
+import { acceptGoogleAnalytics, acceptPixel, events, gaEvents, loadPixel, loadTikTok, mountGoogleAnalytics, resetPixel, tikTokEvents } from '../pixel';
 
 const service = vi.hoisted(() => ({ checkout: vi.fn(), config: vi.fn() }));
 const session = vi.hoisted(() => ({ roles: ['Admin'] as string[] }));
@@ -229,6 +229,83 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
+    it('sends begin_checkout before the checkout call and add_payment_info right before the redirect, with the build alone as the value', async () => {
+        resetPixel();
+        acceptGoogleAnalytics();
+        const user = userEvent.setup();
+        const atRedirect: unknown[][][] = [];
+        const assign = vi.fn(() => { atRedirect.push(gaEvents()); });
+        vi.stubGlobal('location', { ...window.location, assign });
+        let sentBeforeCheckout: unknown[][] = [];
+        service.checkout.mockImplementation(() => {
+            sentBeforeCheckout = gaEvents();
+            return Promise.resolve({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
+        });
+        renderForm();
+
+        await submitShipping(user);
+
+        await waitFor(() => expect(assign).toHaveBeenCalled());
+        // Google leaves delivery out of the value, so it is the build price, not the total of 10290.
+        const beginCheckout = [
+            'event',
+            'begin_checkout',
+            { currency: 'NOK', value: 9990, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 9990, quantity: 1 }] },
+        ];
+        const paymentInfo = [
+            'event',
+            'add_payment_info',
+            { currency: 'NOK', value: 9990, payment_type: 'Vipps', items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 9990, quantity: 1 }] },
+        ];
+        expect(sentBeforeCheckout).toEqual([beginCheckout]);
+        expect(atRedirect).toEqual([[beginCheckout, paymentInfo]]);
+        expect(gaEvents()).toEqual([beginCheckout, paymentInfo]);
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
+    it.each([
+        ['changed terms', () => refused(409, { message: 'x', code: 'termsChanged' })],
+        ['a field error', () => refused(400, { errors: { Phone: ['Use a Norwegian mobile number.'] } })],
+        ['a build that is gone', () => refused(409, { message: 'x', code: 'buildUnavailable' })],
+        ['Vipps being down', () => refused(502, { message: 'Bad gateway', code: 'paymentProviderUnavailable' })],
+    ])('sends no add_payment_info when the checkout fails with %s', async (_, error) => {
+        resetPixel();
+        acceptGoogleAnalytics();
+        const user = userEvent.setup();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        service.checkout.mockRejectedValue(await error());
+        service.config.mockResolvedValue({ buyButton: 'AdminsOnly', delivery, termsVersion: '2026-10-20T08:00:00.000000Z' });
+        renderForm();
+
+        await submitShipping(user);
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Betal med Vipps' })).toBeEnabled());
+        expect(assign).not.toHaveBeenCalled();
+        expect(gaEvents().map(event => event[1])).toEqual(['begin_checkout']);
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
+    it('sends nothing to Google Analytics without consent', async () => {
+        resetPixel();
+        mountGoogleAnalytics();
+        const user = userEvent.setup();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        service.checkout.mockResolvedValueOnce({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
+        renderForm();
+
+        await submitShipping(user);
+
+        await waitFor(() => expect(assign).toHaveBeenCalled());
+        expect(gaEvents()).toEqual([]);
+        expect((window as Window & { dataLayer?: unknown }).dataLayer).toBeUndefined();
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
     /** The calls the real TikTok Pixel queued on its ttq array, without consent and page calls. */
     const queued = () =>
         ((window as Window & { ttq?: unknown[][] }).ttq ?? []).filter(call => call[0] === 'identify' || call[0] === 'track');
@@ -294,9 +371,10 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
-    it('sends no InitiateCheckout when client validation stops the submit', async () => {
+    it('sends no InitiateCheckout and no payment step when client validation stops the submit', async () => {
         resetPixel();
         const fbq = acceptPixel();
+        mountGoogleAnalytics();
         const user = userEvent.setup();
         renderForm();
 
@@ -306,6 +384,7 @@ describe('CheckoutForm', () => {
         expect(await screen.findByText('Du må godta salgsvilkårene.')).toBeInTheDocument();
         expect(service.checkout).not.toHaveBeenCalled();
         expect(events(fbq)).toEqual([]);
+        expect(gaEvents()).toEqual([]);
         resetPixel();
     }, 15_000);
 

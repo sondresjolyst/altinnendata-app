@@ -70,7 +70,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                     { name: build.title },
                 ], pageUrl),
             ]} />
-            <ViewContentPixel slug={build.slug} priceNok={build.priceNok} />
+            <ViewContentPixel slug={build.slug} priceNok={build.priceNok} title={build.title} />
             <Link href={localeHref(locale, '/builds')} className="text-sm font-semibold text-gray-500 hover:text-gray-900">
                 ← {dict.builds.title}
             </Link>

@@ -17,6 +17,7 @@ export default function BuildCard({ build, locale }: { build: BuildSummary; loca
     return (
         <Link
             href={localeHref(locale, `/builds/${build.slug}`)}
+            data-build-slug={build.slug}
             className="group flex h-full flex-col rounded-2xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-gray-300 transition"
         >
             <div className="aspect-video bg-gray-100 relative overflow-hidden flex items-center justify-center">

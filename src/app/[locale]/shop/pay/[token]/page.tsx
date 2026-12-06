@@ -66,7 +66,7 @@ export default async function PayLinkPage({ params }: { params: Params }) {
                 {fillTemplate(text.payLink.validUntil, { date: osloDate(link.expiresAt), time: osloTime(link.expiresAt) })}
             </p>
             <div className="mt-6">
-                <PayLinkButton token={token} locale={locale} />
+                <PayLinkButton token={token} locale={locale} buildTitle={link.buildTitle} />
             </div>
         </div>
     );
