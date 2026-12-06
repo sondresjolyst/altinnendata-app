@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.16.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.15.2...v1.16.0) (2026-12-06)
+
+
+### Features
+
+* **marketing:** add Google Analytics ([#272](https://github.com/sondresjolyst/altinnendata-app/issues/272)) ([ba5e3a1](https://github.com/sondresjolyst/altinnendata-app/commit/ba5e3a11ae80f5cd91ad34e0295a88fe94013c33))
+
+
+### Bug Fixes
+
+* **shop:** keep order links out of the address bar after they open ([#271](https://github.com/sondresjolyst/altinnendata-app/issues/271)) ([7ddac41](https://github.com/sondresjolyst/altinnendata-app/commit/7ddac41045534511eda98bfc499931a2f494f22a))
+
+
+### Dependencies
+
+* **docker:** update node from 26.13.1-slim to 26.14.0-slim ([bda0aa5](https://github.com/sondresjolyst/altinnendata-app/commit/bda0aa541c0b9a72cecf42c7409c8ae955fb8fdb))
+* **docker:** update node from e6bedef to abe7e5a ([a1af815](https://github.com/sondresjolyst/altinnendata-app/commit/a1af815ccf66221217e517a2ab54c9a184ca7d56))
+* **npm:** update @sjolystinnovation/app-kit from 1.7.0 to 1.8.0 ([77dc1c3](https://github.com/sondresjolyst/altinnendata-app/commit/77dc1c30b78b69c348d7a0f0faa7b8ec35c0aa84))
+
 ## [1.15.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.15.1...v1.15.2) (2026-11-22)
 
 
