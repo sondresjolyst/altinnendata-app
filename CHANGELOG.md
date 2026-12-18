@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.1...v1.16.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **shop:** show a loading skeleton while the checkout page loads ([#280](https://github.com/sondresjolyst/altinnendata-app/issues/280)) ([d91e515](https://github.com/sondresjolyst/altinnendata-app/commit/d91e515019ec2a552f6c237688313eb57231b6e9))
+
 ## [1.16.1](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.0...v1.16.1) (2026-12-13)
 
 
