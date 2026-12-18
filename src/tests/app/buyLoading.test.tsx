@@ -11,10 +11,12 @@ describe('buy page loading state', () => {
         ['no', 'Laster kjøpssiden…'],
         ['en', 'Loading checkout…'],
     ] as const)('announces the checkout as loading in %s', (locale, text) => {
-        const { container } = renderIn(locale);
+        renderIn(locale);
+        const status = screen.getByRole('status');
 
-        expect(screen.getByRole('status')).toHaveTextContent(text);
-        expect(container.firstChild).toHaveAttribute('aria-busy', 'true');
+        expect(status).toHaveTextContent(text);
+        // A busy ancestor would let screen readers hold the announcement back.
+        expect(status.closest('[aria-busy]')).toBeNull();
     });
 
     it('hides the placeholder blocks from screen readers and pulses only without reduced motion', () => {
