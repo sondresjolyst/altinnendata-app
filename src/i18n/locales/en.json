@@ -101,6 +101,7 @@
     "contactUs": "Get in touch",
     "notOpen": "Buying has not opened yet.",
     "checkoutTitle": "Buy {title}",
+    "loadingCheckout": "Loading checkout…",
     "price": "Price",
     "delivery": "Delivery",
     "free": "Free",

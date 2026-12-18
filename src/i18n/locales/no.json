@@ -101,6 +101,7 @@
     "contactUs": "Ta kontakt",
     "notOpen": "Kjøp er ikke åpnet ennå.",
     "checkoutTitle": "Kjøp {title}",
+    "loadingCheckout": "Laster kjøpssiden…",
     "price": "Pris",
     "delivery": "Levering",
     "free": "Gratis",
