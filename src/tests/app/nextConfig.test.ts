@@ -5,6 +5,20 @@ const TIKTOK = 'https://analytics.tiktok.com https://analytics-ipv6.tiktokw.us h
 const GOOGLE_TAG = 'https://www.googletagmanager.com';
 const GOOGLE_ANALYTICS = 'https://*.google-analytics.com';
 
+/** The "Google Ads" section of https://developers.google.com/tag-platform/security/guides/csp, with .no as the Google TLD. */
+const GOOGLE_ADS: Record<string, string[]> = {
+    'script-src': [GOOGLE_TAG, 'https://www.googleadservices.com', 'https://www.google.com'],
+    'img-src': [
+        GOOGLE_TAG, 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net',
+        'https://pagead2.googlesyndication.com', 'https://www.google.com', 'https://www.google.no',
+    ],
+    'connect-src': [
+        GOOGLE_TAG, 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net',
+        'https://pagead2.googlesyndication.com', 'https://www.google.com', 'https://www.google.no', 'https://ad.doubleclick.net',
+    ],
+    'frame-src': [GOOGLE_TAG],
+};
+
 /** The page CSP's directives by name. */
 async function csp(): Promise<Map<string, string>> {
     const rules = (await config.headers?.()) ?? [];
@@ -24,20 +38,39 @@ describe('the CSP', () => {
         expect(directives.get('connect-src')).toContain(`https://www.facebook.com https://connect.facebook.net ${TIKTOK}`);
     });
 
-    it('lets Google Analytics load and send, with the sources Google lists for a property without Ads', async () => {
+    it('lets Google Analytics load and send', async () => {
         const directives = await csp();
 
         expect(directives.get('script-src')?.split(' ')).toContain(GOOGLE_TAG);
         expect(directives.get('img-src')).toContain(`${GOOGLE_TAG} ${GOOGLE_ANALYTICS}`);
         expect(directives.get('connect-src')).toContain(`${GOOGLE_TAG} ${GOOGLE_ANALYTICS} https://*.google.com`);
-        // The Ads hosts stay out, since Google Analytics sends no ad signals here.
-        for (const directive of directives.values()) {
-            expect(directive).not.toContain('googleadservices');
-            expect(directive).not.toContain('doubleclick');
+    });
+
+    it.each(Object.entries(GOOGLE_ADS))('allows every %s source Google lists for Google Ads tags', async (directive, hosts) => {
+        const sources = (await csp()).get(directive)?.split(' ') ?? [];
+
+        expect(sources).toEqual(expect.arrayContaining(hosts));
+    });
+
+    it('lists each source once', async () => {
+        for (const directive of (await csp()).values()) {
+            const sources = directive.split(' ');
+            expect(sources).toEqual([...new Set(sources)]);
         }
     });
 
-    it('allows only the frame schemes TikTok asks for', async () => {
-        expect((await csp()).get('frame-src')).toBe('bytedance: sslocal:');
+    it('allows the frame schemes TikTok asks for, the Google tag and the Meta Pixel', async () => {
+        expect((await csp()).get('frame-src')).toBe(`bytedance: sslocal: ${GOOGLE_TAG} https://www.facebook.com`);
+    });
+
+    it('lets the Meta Pixel post its form to Meta', async () => {
+        expect((await csp()).get('form-action')).toBe("'self' https://www.facebook.com");
+    });
+
+    it("keeps the Meta Pixel's Cloud Run and AWS calls blocked", async () => {
+        for (const directive of (await csp()).values()) {
+            expect(directive).not.toContain('a.run.app');
+            expect(directive).not.toContain('on.aws');
+        }
     });
 });
