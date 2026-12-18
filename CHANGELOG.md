@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.3](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.2...v1.16.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **csp:** allow the Google Ads tag and the Meta Pixel's form post and frame ([#285](https://github.com/sondresjolyst/altinnendata-app/issues/285)) ([5b0223b](https://github.com/sondresjolyst/altinnendata-app/commit/5b0223bd41f051b9bdfc759cfbeeb23e6b3acd13))
+
 ## [1.16.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.1...v1.16.2) (2026-12-18)
 
 
