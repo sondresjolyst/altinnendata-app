@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.17.0...v1.18.0) (2026-12-19)
+
+
+### Features
+
+* **faq:** add FAQ page and admin ([#289](https://github.com/sondresjolyst/altinnendata-app/issues/289)) ([c5c5406](https://github.com/sondresjolyst/altinnendata-app/commit/c5c5406ddd533d84a310f239edf1a40f9ab448ec))
+
 ## [1.17.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.3...v1.17.0) (2026-12-19)
 
 
