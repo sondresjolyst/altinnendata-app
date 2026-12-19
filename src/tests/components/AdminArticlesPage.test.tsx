@@ -21,7 +21,7 @@ vi.mock('next/navigation', async () => (await import('@sjolystinnovation/app-kit
 vi.mock('@/services/articleService', () => ({ default: articles }));
 vi.mock('@/services/adminService', () => ({ default: admin }));
 vi.mock('@/services/enquiryService', () => ({ default: { count: async () => 0 } }));
-vi.mock('@/services/imageService', () => ({ default: { upload: vi.fn() } }));
+vi.mock('@/services/imageService', () => ({ default: { upload: vi.fn() }, fetchImageDimensions: async () => null }));
 vi.mock('@/lib/articleTranslation', () => ({ translateArticle: vi.fn() }));
 vi.mock('@sjolystinnovation/app-kit/admin', async importOriginal => ({
     ...(await importOriginal<object>()),

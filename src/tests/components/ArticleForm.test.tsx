@@ -19,7 +19,10 @@ vi.mock('@/services/articleService', () => ({ default: service }));
 const translateArticle = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/articleTranslation', () => ({ translateArticle }));
 
-vi.mock('@/services/imageService', () => ({ default: { upload: vi.fn() } }));
+const fetchImageDimensions = vi.hoisted(() => vi.fn());
+vi.mock('@/services/imageService', () => ({ default: { upload: vi.fn() }, fetchImageDimensions }));
+
+const validation = (errors: Record<string, string[]>) => Object.assign(new Error('One or more validation errors occurred.'), { fieldErrors: errors });
 
 const textBlock = (id: string, heading: string, body = ''): ArticleSection => ({ id, type: 'text', visible: true, heading, body });
 const imageBlock = (id: string, imageId: string | null, alt: string): ArticleSection => ({ id, type: 'image', visible: true, imageId, alt, caption: '', layout: 'standard', text: '' });
@@ -64,6 +67,8 @@ describe('ArticleForm', () => {
         service.update.mockReset();
         service.remove.mockReset();
         translateArticle.mockReset();
+        // A failed check by default, which marks nothing.
+        fetchImageDimensions.mockReset().mockResolvedValue(null);
     });
 
     it('offers only text and image blocks', () => {
@@ -255,15 +260,34 @@ describe('ArticleForm', () => {
     });
 
     describe('API errors', () => {
-        const validation = (errors: Record<string, string[]>) => Object.assign(new Error('One or more validation errors occurred.'), { fieldErrors: errors });
 
         it('shows the API refusing a publish without a cover at the cover', async () => {
             service.update.mockRejectedValue(validation({ coverImageId: ['An article needs a cover image before it is published.'] }));
             renderForm(article({ published: true }));
             fireEvent.click(saveButton());
 
-            expect(await screen.findByText('An article needs a cover image before it is published.')).toBeInTheDocument();
+            expect(await screen.findByText(text.coverRequired)).toBeInTheDocument();
+            expect(screen.queryByText('An article needs a cover image before it is published.')).not.toBeInTheDocument();
             expect(screen.getByText(text.errorsFound)).toBeInTheDocument();
+        });
+
+        it('says in Norwegian at the block when the API says its image no longer exists', async () => {
+            service.update.mockRejectedValue(validation({ 'translations[0].Sections[1].ImageId': ['Image img-1 does not exist.'] }));
+            renderForm(article({ translations: [{ locale: 'no', title: 'T', summary: '', sections: [textBlock('a', 'H'), imageBlock('b', 'img-1', 'Disk')] }] }));
+            fireEvent.click(saveButton());
+
+            expect(await within(block('b')).findByText(text.imageGone)).toBeInTheDocument();
+            expect(screen.queryByText('Image img-1 does not exist.')).not.toBeInTheDocument();
+            expect(toastSpies.error).not.toHaveBeenCalled();
+        });
+
+        it('says in Norwegian at the cover when the API says it no longer exists', async () => {
+            service.update.mockRejectedValue(validation({ coverImageId: ['That image does not exist.'] }));
+            renderForm(article());
+            fireEvent.click(saveButton());
+
+            expect(await screen.findByText(text.coverGone)).toBeInTheDocument();
+            expect(screen.queryByText('That image does not exist.')).not.toBeInTheDocument();
         });
 
         it('highlights the block a 400 names', async () => {
@@ -318,6 +342,26 @@ describe('ArticleForm', () => {
             expect(service.remove).not.toHaveBeenCalled();
             await waitFor(() => expect(onSaved).toHaveBeenCalled());
             expect(screen.getByRole('switch', { name: text.published })).not.toBeChecked();
+        });
+
+        it('shows a refused unpublish in the form and keeps the article published', async () => {
+            const saved = article({
+                published: true,
+                publishedAt: '2026-12-18T10:00:00Z',
+                translations: [{ locale: 'no', title: 'T', summary: 'S', sections: [textBlock('a', 'H'), imageBlock('b', 'gone-1', 'Disk')] }],
+            });
+            service.update.mockRejectedValue(validation({ 'translations[0].Sections[1].ImageId': ['Image gone-1 does not exist.'] }));
+            const { onSaved } = renderForm(saved);
+
+            fireEvent.click(screen.getByRole('button', { name: text.delete }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.unpublishInstead }));
+
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+            expect(within(block('b')).getByText(text.imageGone)).toBeInTheDocument();
+            expect(screen.getByText(text.errorsFound)).toBeInTheDocument();
+            expect(toastSpies.error).not.toHaveBeenCalled();
+            expect(onSaved).not.toHaveBeenCalled();
+            expect(screen.getByRole('switch', { name: text.published })).toBeChecked();
         });
 
         it('deletes once confirmed', async () => {
@@ -412,6 +456,50 @@ describe('ArticleForm', () => {
             const dirty = new Event('beforeunload', { cancelable: true });
             window.dispatchEvent(dirty);
             expect(dirty.defaultPrevented).toBe(true);
+        });
+    });
+
+    describe('images that no longer exist', () => {
+        const withImages = () => article({
+            coverImageId: 'cover-1',
+            translations: [
+                { locale: 'no', title: 'T', summary: '', sections: [textBlock('a', 'H'), imageBlock('b', 'img-1', 'Disk'), imageBlock('c', 'img-ok', 'OK')] },
+                { locale: 'en', title: 'T', summary: '', sections: [imageBlock('e', 'img-2', 'Disk')] },
+            ],
+        });
+        const size = { width: 800, height: 600 };
+
+        it('checks every image of the article and marks the blocks whose image is gone', async () => {
+            fetchImageDimensions.mockResolvedValue({ 'cover-1': size, 'img-ok': size });
+            renderForm(withImages());
+
+            expect(await within(block('b')).findByText(text.imageGone)).toBeInTheDocument();
+            expect(within(block('c')).queryByText(text.imageGone)).not.toBeInTheDocument();
+            expect(screen.queryByText(text.coverGone)).not.toBeInTheDocument();
+            expect(new Set(fetchImageDimensions.mock.calls[0][0])).toEqual(new Set(['cover-1', 'img-1', 'img-ok', 'img-2']));
+
+            fireEvent.click(englishTab());
+            expect(within(block('e')).getByText(text.imageGone)).toBeInTheDocument();
+        });
+
+        it('marks a cover that is gone', async () => {
+            fetchImageDimensions.mockResolvedValue({ 'img-1': size, 'img-ok': size, 'img-2': size });
+            renderForm(withImages());
+            expect(await screen.findByText(text.coverGone)).toBeInTheDocument();
+        });
+
+        it('marks nothing when the check fails', async () => {
+            fetchImageDimensions.mockResolvedValue(null);
+            renderForm(withImages());
+            await waitFor(() => expect(fetchImageDimensions).toHaveBeenCalled());
+            await act(async () => {});
+            expect(screen.queryByText(text.imageGone)).not.toBeInTheDocument();
+            expect(screen.queryByText(text.coverGone)).not.toBeInTheDocument();
+        });
+
+        it('does not check a new article', () => {
+            renderForm();
+            expect(fetchImageDimensions).not.toHaveBeenCalled();
         });
     });
 

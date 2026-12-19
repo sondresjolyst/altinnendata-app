@@ -286,7 +286,10 @@
       "unsavedConfirm": "Du har endringer som ikke er lagret. Vil du lukke likevel?",
       "closeWithoutSaving": "Lukk uten å lagre",
       "deleteTitle": "Slette artikkelen?",
-      "deleteButton": "Slett"
+      "deleteButton": "Slett",
+      "imageGone": "Bildet finnes ikke lenger. Last opp et nytt eller slett blokken.",
+      "coverGone": "Forsidebildet finnes ikke lenger. Velg et nytt.",
+      "imagesChanged": "Et bilde ble slettet mens artikkelen ble lagret. Velg bildene på nytt."
     },
     "components": "Komponenter",
     "content": "Forside",

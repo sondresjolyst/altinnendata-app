@@ -286,7 +286,10 @@
       "unsavedConfirm": "You have changes that are not saved. Close anyway?",
       "closeWithoutSaving": "Close without saving",
       "deleteTitle": "Delete this article?",
-      "deleteButton": "Delete"
+      "deleteButton": "Delete",
+      "imageGone": "The image no longer exists. Upload a new one or delete the block.",
+      "coverGone": "The cover image no longer exists. Choose a new one.",
+      "imagesChanged": "An image was deleted while the article was saved. Choose the images again."
     },
     "components": "Components",
     "content": "Front page",

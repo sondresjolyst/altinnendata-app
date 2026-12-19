@@ -19,6 +19,28 @@ const TRANSLATION_KEY = /^translations\[(\d+)\](?:\.(\w+)(?:\[(\d+)\](?:\.(\w+))
 
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
+const IMAGE_GONE = /does not exist/i;
+
+/** The form's own words for the image errors, in place of the API's English. */
+export interface ImageErrorTexts {
+    imageGone: string;
+    imageRequired: string;
+    coverGone: string;
+    coverRequired: string;
+}
+
+/** The form's text for a block field error, or the API's message when the form has none. */
+function blockMessage(field: string, message: string, texts: ImageErrorTexts): string {
+    if (field !== 'imageId') return message;
+    if (IMAGE_GONE.test(message)) return texts.imageGone;
+    return /required/i.test(message) ? texts.imageRequired : message;
+}
+
+function coverMessage(message: string, texts: ImageErrorTexts): string {
+    if (IMAGE_GONE.test(message)) return texts.coverGone;
+    return /published/i.test(message) ? texts.coverRequired : message;
+}
+
 /**
  * Maps the API's field errors back to the form. `locales` are the languages in the order they were
  * sent, so `Translations[i]` is `locales[i]`, and a block index is the block's place in that language.
@@ -26,7 +48,8 @@ const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1
 export function apiErrorsToForm(
     fields: Record<string, string[]>,
     locales: readonly Locale[],
-    sections: Record<Locale, { sections: ArticleSection[] }>,
+    sections: Partial<Record<Locale, { sections: ArticleSection[] }>>,
+    texts: ImageErrorTexts,
 ): FormErrors {
     const found: FormErrors = { form: {}, blocks: {} };
     const general: string[] = [];
@@ -34,7 +57,7 @@ export function apiErrorsToForm(
     for (const [key, messages] of Object.entries(fields)) {
         const message = messages.join(' ');
         if (/^coverImageId$/i.test(key)) {
-            found.form.cover = message;
+            found.form.cover = coverMessage(message, texts);
             continue;
         }
         if (/^slug$/i.test(key)) {
@@ -50,18 +73,19 @@ export function apiErrorsToForm(
         }
 
         const [, , property = '', index, field] = match;
-        const name = property.toLowerCase();
-        if (name === 'sections' && index != null) {
-            const section = sections[locale].sections[Number(index)];
+        const prop = property.toLowerCase();
+        if (prop === 'sections' && index != null) {
+            const section = sections[locale]?.sections[Number(index)];
             if (!section) {
                 found.form[`${locale}.sections`] = message;
                 continue;
             }
             const blocks = (found.blocks[locale] ??= {});
             const own = (blocks[section.id] ??= {});
-            own[field ? lowerFirst(field) : 'block'] = message;
-        } else if (name === 'title' || name === 'summary' || name === 'sections') {
-            found.form[`${locale}.${name}`] = message;
+            const name = field ? lowerFirst(field) : 'block';
+            own[name] = blockMessage(name, message, texts);
+        } else if (prop === 'title' || prop === 'summary' || prop === 'sections') {
+            found.form[`${locale}.${prop}`] = message;
         } else {
             general.push(message);
         }
@@ -101,5 +125,17 @@ export function useFormErrors() {
             return { ...prev, blocks: { ...prev.blocks, [locale]: blocks } };
         });
 
-    return { current, set, any: hasAny, inLocale, fromApi: apiErrorsToForm, clearForm, clearBlock };
+    /** Adds errors to those shown, such as images found missing after the form opened. */
+    const merge = (more: FormErrors) =>
+        set(prev => {
+            const blocks = { ...prev.blocks };
+            for (const [locale, byId] of Object.entries(more.blocks) as [Locale, Record<string, BlockErrors>][]) {
+                const merged = { ...blocks[locale] };
+                for (const [id, own] of Object.entries(byId)) merged[id] = { ...merged[id], ...own };
+                blocks[locale] = merged;
+            }
+            return { form: { ...prev.form, ...more.form }, blocks };
+        });
+
+    return { current, set, merge, any: hasAny, inLocale, fromApi: apiErrorsToForm, clearForm, clearBlock };
 }

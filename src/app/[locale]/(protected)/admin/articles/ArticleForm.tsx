@@ -12,6 +12,7 @@ import { useFormDraft } from '@sjolystinnovation/app-kit/forms';
 import { Alert, ConfirmDialog, fillTemplate, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
 import ArticleService, { type ArticleAdmin, type ArticleInput, type ArticleSection } from '@/services/articleService';
 import { translateArticle } from '@/lib/articleTranslation';
+import { fetchImageDimensions } from '@/services/imageService';
 import SectionsEditor, { sectionImages, sectionsEditorStrings } from '@/components/SectionsEditor';
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, localeHref, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
@@ -132,6 +133,35 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
     const [previewing, setPreviewing] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const errors = useFormErrors();
+    const imageTexts = { imageGone: text.imageGone, imageRequired: text.imageRequired, coverGone: text.coverGone, coverRequired: text.coverRequired };
+
+    // An image deleted from storage makes every save refuse, so the blocks that use one are marked
+    // as soon as the form opens. A failed check marks nothing.
+    useEffect(() => {
+        if (!article) return;
+        let current = true;
+        const ids = [article.coverImageId, ...article.translations.flatMap(t => t.sections.map(s => (s.type === 'image' ? s.imageId : null)))].filter((id): id is string => id != null);
+        fetchImageDimensions(ids)
+            .then(found => {
+                if (!current || !found) return;
+                const gone = (id: string | null) => id != null && !(id in found);
+                const marked: FormErrors = { form: {}, blocks: {} };
+                if (gone(article.coverImageId)) marked.form.cover = text.coverGone;
+                for (const t of article.translations) {
+                    const target = LOCALES.find(l => l === t.locale);
+                    if (!target) continue;
+                    for (const s of t.sections) {
+                        if (s.type !== 'image' || !gone(s.imageId)) continue;
+                        marked.blocks[target] = { ...marked.blocks[target], [s.id]: { imageId: text.imageGone } };
+                    }
+                }
+                if (errors.any(marked)) errors.merge(marked);
+            })
+            .catch(() => { /* Nothing is known, so nothing is marked. */ });
+        return () => { current = false; };
+        // Checks the article as it was loaded, once.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [article]);
 
     // The language being translated into, with how far it has come.
     const [progress, setProgress] = useState<{ target: Locale; done: number; total: number } | null>(null);
@@ -232,21 +262,28 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             toast.success(text.saved);
             onSaved(result);
         } catch (err) {
-            const fields = apiFieldErrors(err);
-            if (fields && Object.keys(fields).length > 0) {
-                show(errors.fromApi(fields, locales, drafts));
-                return;
-            }
-            const message = err instanceof Error ? err.message : text.saveFailed;
-            // A 409 carries only its message: the slug is taken, or another save got there first.
-            if (/slug/i.test(message)) {
-                show({ form: { slug: text.slugTaken }, blocks: {} });
-            } else {
-                setProblem(/changed while saving/i.test(message) ? text.changed : message);
-            }
+            showSaveError(err, locales, drafts);
         } finally {
             setSaving(false);
         }
+    };
+
+    /**
+     * Shows a refused save in the form. `locales` are the languages in the order they were sent and
+     * `sent` their blocks, so the API's indexes point at the right block.
+     */
+    const showSaveError = (err: unknown, locales: readonly Locale[], sent: Partial<Record<Locale, { sections: ArticleSection[] }>>) => {
+        const fields = apiFieldErrors(err);
+        if (fields && Object.keys(fields).length > 0) {
+            show(errors.fromApi(fields, locales, sent, imageTexts));
+            return;
+        }
+        const message = err instanceof Error ? err.message : text.saveFailed;
+        // A 409 carries only its message: the slug is taken, or another save got there first.
+        if (/slug/i.test(message)) show({ form: { slug: text.slugTaken }, blocks: {} });
+        else if (/changed while saving/i.test(message)) setProblem(text.changed);
+        else if (/image was deleted/i.test(message)) setProblem(text.imagesChanged);
+        else setProblem(message);
     };
 
     const runTranslation = async (target: Locale) => {
@@ -309,7 +346,11 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             toast.success(text.unpublished);
             onSaved(result);
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : dict.common.actionFailed);
+            // Shown in the form like a refused save, so the owner can fix it there.
+            setConfirmingDelete(false);
+            const sent = saved.translations.flatMap(t => LOCALES.filter(l => l === t.locale));
+            const sections = Object.fromEntries(saved.translations.map(t => [t.locale, t])) as Partial<Record<Locale, { sections: ArticleSection[] }>>;
+            showSaveError(err, sent, sections);
         } finally {
             setDeleting(false);
         }
