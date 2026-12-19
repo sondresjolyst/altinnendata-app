@@ -23,6 +23,11 @@ import { useFormErrors, type FormErrors } from './articleErrors';
 
 const LIMITS = { title: 200, summary: 300, slug: 160 } as const;
 
+/** The sticky alert's top, `top-20`, which clears the site navbar. */
+const ALERT_TOP_PX = 80;
+/** Space above a scrolled-to field for its label. */
+const LABEL_ROOM_PX = 32;
+
 interface Draft {
     title: string;
     summary: string;
@@ -143,9 +148,14 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
     // Bumped each time errors are shown, so the first marked field scrolls into view once the tab has switched.
     const [shownErrors, setShownErrors] = useState(0);
     const root = useRef<HTMLDivElement>(null);
+    const alerts = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (shownErrors === 0) return;
-        root.current?.querySelector('[aria-invalid="true"], [data-invalid]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        const target = root.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+        if (!target) return;
+        // The top lands below the sticky alert, with room for the label above a field.
+        target.style.scrollMarginTop = `${ALERT_TOP_PX + (alerts.current?.offsetHeight ?? 0) + LABEL_ROOM_PX}px`;
+        target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }, [shownErrors]);
 
     const draft = drafts[activeLocale];
@@ -329,7 +339,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             )}
             {(problem || errors.any(errors.current)) && (
                 // Sticks below the site navbar, so it stays in view while the form scrolls to the marked field.
-                <div className="sticky top-20 z-30 space-y-2 shadow-sm">
+                <div ref={alerts} className="sticky top-20 z-30 space-y-2 shadow-sm">
                     {problem && <Alert variant="error">{problem}</Alert>}
                     {errors.any(errors.current) && (
                         <Alert variant="error">

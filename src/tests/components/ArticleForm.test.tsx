@@ -220,6 +220,25 @@ describe('ArticleForm', () => {
             expect(service.update).not.toHaveBeenCalled();
         });
 
+        it('scrolls the marked block to below the navbar and the sticky alert, label included', async () => {
+            const scroll = vi.fn();
+            const original = Element.prototype.scrollIntoView;
+            Element.prototype.scrollIntoView = scroll;
+            try {
+                renderForm(article({ translations: [{ locale: 'no', title: 'T', summary: '', sections: [textBlock('a', 'H'), imageBlock('b', 'img-1', '  ')] }] }));
+                fireEvent.click(saveButton());
+
+                await waitFor(() => expect(scroll).toHaveBeenCalled());
+                const target = scroll.mock.contexts[0] as HTMLElement;
+                expect(target).toBe(block('b'));
+                expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+                // 80px for the alert's sticky top, plus its own height and room for the label.
+                expect(parseInt(target.style.scrollMarginTop, 10)).toBeGreaterThanOrEqual(80 + 24);
+            } finally {
+                Element.prototype.scrollIntoView = original;
+            }
+        });
+
         it('switches to the language tab that has the problem', async () => {
             renderForm(article({
                 translations: [
