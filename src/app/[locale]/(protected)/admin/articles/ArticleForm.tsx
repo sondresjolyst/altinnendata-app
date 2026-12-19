@@ -283,7 +283,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
         if (/slug/i.test(message)) show({ form: { slug: text.slugTaken }, blocks: {} });
         else if (/changed while saving/i.test(message)) setProblem(text.changed);
         else if (/image was deleted/i.test(message)) setProblem(text.imagesChanged);
-        else setProblem(message);
+        // Any other message is the service's English fallback or the API's own words.
+        else setProblem(text.saveFailed);
     };
 
     const runTranslation = async (target: Locale) => {
@@ -293,16 +294,21 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
         setTranslateResult(null);
         try {
             const source = drafts[DEFAULT_LOCALE];
-            const { result, failed } = await translateArticle(
+            const { result, failed, total } = await translateArticle(
                 { locale: DEFAULT_LOCALE, ...source },
                 DEFAULT_LOCALE,
                 target,
                 { onProgress: (done, total) => setProgress({ target, done, total }), signal: controller.signal },
             );
+            // When nothing was translated the result is only the Norwegian, so what was there stays.
+            if (total > 0 && failed === total) {
+                setTranslateResult(text.translateFailed);
+                return;
+            }
             patchDraft(target, { title: result.title, summary: result.summary, sections: result.sections });
             setTranslateResult(failed > 0 ? fillTemplate(text.translatedPartly, { n: String(failed) }) : text.translated);
         } catch (err) {
-            if (!isAbort(err)) toast.error(err instanceof Error ? err.message : text.translateFailed);
+            if (!isAbort(err)) setTranslateResult(text.translateFailed);
         } finally {
             translation.current = null;
             setProgress(null);
@@ -321,8 +327,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             await ArticleService.remove(saved.id);
             toast.success(text.deleted);
             onDeleted();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : dict.common.actionFailed);
+        } catch {
+            toast.error(text.deleteFailed);
             setDeleting(false);
         }
     };

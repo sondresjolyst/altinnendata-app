@@ -20,7 +20,7 @@ export default function AdminArticlesPage() {
     const load = useCallback(() => {
         ArticleService.listAll()
             .then(setArticles)
-            .catch(err => toast.error(err instanceof Error ? err.message : text.loadFailed))
+            .catch(() => toast.error(text.loadFailed))
             .finally(() => setLoading(false));
     }, [text.loadFailed]);
 
@@ -30,8 +30,8 @@ export default function AdminArticlesPage() {
         try {
             setEditing(await ArticleService.getForEdit(id));
             setCreating(false);
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : text.loadFailed);
+        } catch {
+            toast.error(text.loadFailed);
         }
     };
 

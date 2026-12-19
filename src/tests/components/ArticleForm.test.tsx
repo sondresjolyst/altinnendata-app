@@ -188,6 +188,19 @@ describe('ArticleForm', () => {
             expect(screen.getByLabelText(text.title)).toBeEnabled();
         });
 
+        it('keeps the English tab as it was when every request fails', async () => {
+            translateArticle.mockResolvedValue({ result: { locale: 'en', title: 'Treg PC', summary: 'Hva du gjør', sections: [] }, failed: 2, total: 2 });
+            renderForm(article({
+                translations: [article().translations[0], { locale: 'en', title: 'Old title', summary: '', sections: [] }],
+            }));
+            fireEvent.click(englishTab());
+            fireEvent.click(screen.getByRole('button', { name: text.translateFrom }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.translate }));
+
+            expect(await screen.findByText(text.translateFailed)).toBeInTheDocument();
+            expect(screen.getByLabelText(text.title)).toHaveValue('Old title');
+        });
+
         it('stops on cancel and keeps the English tab as it was', async () => {
             translateArticle.mockImplementation((_source, _from, _to, { signal }: { signal: AbortSignal }) =>
                 new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError')))));
@@ -290,6 +303,15 @@ describe('ArticleForm', () => {
             expect(screen.queryByText('That image does not exist.')).not.toBeInTheDocument();
         });
 
+        it('shows its own text when a save fails without a reason it knows', async () => {
+            service.update.mockRejectedValue(new Error('Failed to update article'));
+            renderForm(article());
+            fireEvent.click(saveButton());
+
+            expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+            expect(screen.queryByText('Failed to update article')).not.toBeInTheDocument();
+        });
+
         it('highlights the block a 400 names', async () => {
             service.update.mockRejectedValue(validation({ 'translations[0].Sections[1].Alt': ['sections[1].alt is required'] }));
             renderForm(article({ translations: [{ locale: 'no', title: 'T', summary: '', sections: [textBlock('a', 'H'), imageBlock('b', 'img-1', 'Disk')] }] }));
@@ -324,6 +346,25 @@ describe('ArticleForm', () => {
     });
 
     describe('deleting', () => {
+        it('shows its own text when a delete fails', async () => {
+            service.remove.mockRejectedValue(new Error('Failed to delete article'));
+            renderForm(article());
+            fireEvent.click(screen.getByRole('button', { name: text.delete }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.deleteButton }));
+
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.deleteFailed));
+        });
+
+        it('shows its own text when an unpublish fails without a reason it knows', async () => {
+            service.update.mockRejectedValue(new Error('Failed to update article'));
+            renderForm(article({ published: true, publishedAt: '2026-12-18T10:00:00Z' }));
+            fireEvent.click(screen.getByRole('button', { name: text.delete }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.unpublishInstead }));
+
+            expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+            expect(screen.queryByText('Failed to update article')).not.toBeInTheDocument();
+        });
+
         it('asks before deleting a published article and offers to unpublish it instead', async () => {
             const saved = article({ published: true, publishedAt: '2026-12-18T10:00:00Z' });
             service.update.mockResolvedValue({ ...saved, published: false });

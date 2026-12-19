@@ -73,7 +73,8 @@
     "empty": "Ingen artikler ennå.",
     "published": "Publisert",
     "updated": "Oppdatert",
-    "cta": "Trenger du en PC? Se maskinene våre eller ta kontakt."
+    "cta": "Trenger du en PC? Se maskinene våre eller ta kontakt.",
+    "inNorwegian": "Artiklene våre er på norsk."
   },
   "contact": {
     "title": "Kontakt",
@@ -289,7 +290,8 @@
       "deleteButton": "Slett",
       "imageGone": "Bildet finnes ikke lenger. Last opp et nytt eller slett blokken.",
       "coverGone": "Forsidebildet finnes ikke lenger. Velg et nytt.",
-      "imagesChanged": "Et bilde ble slettet mens artikkelen ble lagret. Velg bildene på nytt."
+      "imagesChanged": "Et bilde ble slettet mens artikkelen ble lagret. Velg bildene på nytt.",
+      "deleteFailed": "Kunne ikke slette artikkelen"
     },
     "components": "Komponenter",
     "content": "Forside",

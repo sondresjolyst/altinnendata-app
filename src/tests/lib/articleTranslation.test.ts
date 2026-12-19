@@ -88,6 +88,15 @@ describe('translateArticle', () => {
         );
     });
 
+    it('reports every piece as failed when every request fails', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('busy', { status: 503 }));
+
+        const { failed, total } = await translateArticle(article(), 'no', 'en', { onProgress: noop, signal: open() });
+
+        expect(total).toBe(25);
+        expect(failed).toBe(total);
+    });
+
     it('counts a chunk the network drops as failed', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
 

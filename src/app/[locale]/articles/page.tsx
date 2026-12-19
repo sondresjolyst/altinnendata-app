@@ -7,7 +7,7 @@ import type { ArticleSummary } from '@/services/articleService';
 import { publicGet } from '@/lib/publicApi';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
 import { formatDate } from '@/lib/format';
-import { isLocale, localeHref, type Locale } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { pageMetadata, breadcrumbNode, itemListNode, absoluteLocaleUrl, localePath } from '@/lib/seo/site';
 
@@ -67,6 +67,10 @@ export default async function ArticlesPage({ params }: { params: Promise<{ local
     const dict = getDictionary(locale);
     const list = await publicGet<ArticleSummary[]>(`/articles?locale=${locale}`, { tags: [REVALIDATE_TARGETS.articles] }) ?? [];
     const articles = [...list].sort((a, b) => Date.parse(shownDate(b)) - Date.parse(shownDate(a)));
+    // Most articles are written in Norwegian only, so an empty list in another language points there.
+    const norwegian = articles.length === 0 && locale !== DEFAULT_LOCALE
+        ? await publicGet<ArticleSummary[]>(`/articles?locale=${DEFAULT_LOCALE}`, { tags: [REVALIDATE_TARGETS.articles] }) ?? []
+        : [];
 
     const pageUrl = absoluteLocaleUrl(locale, '/articles');
 
@@ -83,7 +87,16 @@ export default async function ArticlesPage({ params }: { params: Promise<{ local
             <p className="mt-2 text-gray-600 max-w-2xl">{dict.articles.intro}</p>
 
             {articles.length === 0 ? (
-                <p className="mt-10 text-gray-500">{dict.articles.empty}</p>
+                <div className="mt-10 space-y-2">
+                    <p className="text-gray-500">{dict.articles.empty}</p>
+                    {norwegian.length > 0 && (
+                        <p>
+                            <Link href={localeHref(DEFAULT_LOCALE, '/articles')} hrefLang={DEFAULT_LOCALE} className="font-semibold text-gray-900 underline underline-offset-2 hover:text-gray-700">
+                                {dict.articles.inNorwegian}
+                            </Link>
+                        </p>
+                    )}
+                </div>
             ) : (
                 <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     {articles.map(article => <ArticleCard key={article.id} article={article} locale={locale} />)}

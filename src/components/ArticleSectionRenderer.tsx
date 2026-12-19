@@ -1,14 +1,9 @@
-import { SectionRenderer as BaseSectionRenderer, createTextRenderer, type SectionRenderFn } from '@sjolystinnovation/app-kit/sections';
+import { SectionRenderer as BaseSectionRenderer, type SectionRenderFn } from '@sjolystinnovation/app-kit/sections';
 import type { ImageDimensionsMap } from '@/services/imageService';
 import type { ArticleSection } from '@/services/articleService';
 import type { ImageSection } from '@/types/content';
 import { localeHref, type Locale } from '@/i18n/config';
-
-/** The text block as the front page draws it. `SectionRenderer` imports it from here. */
-export const textRenderer = createTextRenderer({ bodyClassName: 'space-y-4 text-sm text-gray-700' });
-
-/** The article body at a reading size, since an article is read rather than skimmed. */
-const articleTextRenderer = createTextRenderer({ bodyClassName: 'space-y-5 text-base leading-7 text-gray-700' });
+import { articleTextRenderer } from './sectionText';
 
 /** The article's column. The header, the cover and the call to action share it. */
 const COLUMN = 'max-w-3xl mx-auto px-4 sm:px-6';

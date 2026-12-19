@@ -79,7 +79,7 @@ describe('sitemap', () => {
         expect(entries.find(e => e.url === `${COMPANY.url}/no/contact`)?.lastModified).toBeUndefined();
     });
 
-    it('lists the articles index in both locales, dated from the newest article in each', async () => {
+    it('lists the articles index where an article is published, dated from the newest one', async () => {
         mockApi({
             '/builds?locale=': [],
             '/articles?locale=no': [build('a', '2026-01-01T00:00:00Z'), build('b', '2026-05-01T00:00:00Z')],
@@ -89,9 +89,15 @@ describe('sitemap', () => {
 
         expect(entries.find(e => e.url === `${COMPANY.url}/no/articles`)?.lastModified)
             .toEqual(new Date('2026-05-01T00:00:00Z'));
-        const en = entries.find(e => e.url === `${COMPANY.url}/en/articles`);
-        expect(en).toBeDefined();
-        expect(en?.lastModified).toBeUndefined();
+        // No English article is published, so there is no English list to claim.
+        expect(urls(entries)).not.toContain(`${COMPANY.url}/en/articles`);
+    });
+
+    it('lists no articles index when no article is published', async () => {
+        mockApi({ '/builds?locale=': [], '/articles?locale=': [] });
+        const listed = urls(await sitemap());
+
+        expect(listed.filter(url => url.includes('/articles'))).toEqual([]);
     });
 
     it('claims an article only in the locales it is written in, dated from its own update', async () => {

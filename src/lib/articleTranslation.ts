@@ -120,14 +120,15 @@ async function translateRequest(texts: string[], from: Locale, to: Locale, signa
  * Translates the title, the summary and the text of every section in requests of at most
  * {@link MAX_TEXTS} texts and {@link BUDGET} characters. A text that fails in any of its groups
  * keeps its source and counts once towards `failed`. Empty or missing texts are not sent and
- * not counted. Progress counts whole texts.
+ * not counted. Progress counts whole texts. `total` is how many texts there were, so a caller can
+ * tell when every one failed.
  */
 export async function translateArticle(
     source: ArticleTranslationInput,
     from: Locale,
     to: Locale,
     { onProgress, signal }: TranslateArticleOptions,
-): Promise<{ result: ArticleTranslationInput; failed: number }> {
+): Promise<{ result: ArticleTranslationInput; failed: number; total: number }> {
     const pieces: Piece[] = [];
     const collect = (text: string | null | undefined, set: (text: string) => void) => {
         if (!text?.trim()) return;
@@ -159,5 +160,5 @@ export async function translateArticle(
         onProgress(done, pieces.length);
     }
 
-    return { result, failed };
+    return { result, failed, total: pieces.length };
 }

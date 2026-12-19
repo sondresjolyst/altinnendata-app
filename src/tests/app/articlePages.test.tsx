@@ -219,6 +219,15 @@ describe('articles list page', () => {
         render(await ArticlesPage({ params: Promise.resolve({ locale: 'en' }) }));
 
         expect(screen.getByText('No articles yet.')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Our articles are in Norwegian.' })).not.toBeInTheDocument();
+    });
+
+    it('points an empty English list at the Norwegian articles', async () => {
+        vi.mocked(publicGet).mockImplementation(async (path: string) =>
+            path.includes('locale=no') ? [summary('treg-pc', 'Treg PC', '2026-04-01T00:00:00Z')] : []);
+        render(await ArticlesPage({ params: Promise.resolve({ locale: 'en' }) }));
+
+        expect(screen.getByRole('link', { name: 'Our articles are in Norwegian.' })).toHaveAttribute('href', '/no/articles');
     });
 });
 

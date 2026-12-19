@@ -51,7 +51,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
         ...localeEntries('', { lastModified: locale => home[locale] }),
         ...localeEntries('/builds', { lastModified: newest(builds) }),
-        ...localeEntries('/articles', { lastModified: newest(articles) }),
+        // Only the languages with a published article, so no empty list is offered to search engines.
+        ...localeEntries('/articles', {
+            locales: LOCALES.filter(locale => (articles[locale] ?? []).length > 0),
+            lastModified: newest(articles),
+        }),
         ...localeEntries('/contact'),
         ...legal,
         ...itemEntries('/builds', builds),

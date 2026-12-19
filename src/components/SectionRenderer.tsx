@@ -11,7 +11,7 @@ import type { HeroSection, Section } from '@/types/content';
 import FeaturedBuilds from './FeaturedBuilds';
 import ContactForm from './ContactForm';
 import StatsBand from './StatsBand';
-import { textRenderer as text } from './ArticleSectionRenderer';
+import { textRenderer as text } from './sectionText';
 import { localeHref, type Locale } from '@/i18n/config';
 
 // The hero needs a definite width. Without it, the minimum height widens it through the aspect ratio past the viewport.

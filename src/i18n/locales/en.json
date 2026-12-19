@@ -73,7 +73,8 @@
     "empty": "No articles yet.",
     "published": "Published",
     "updated": "Updated",
-    "cta": "Need a PC? See our machines or get in touch."
+    "cta": "Need a PC? See our machines or get in touch.",
+    "inNorwegian": "Our articles are in Norwegian."
   },
   "contact": {
     "title": "Contact",
@@ -289,7 +290,8 @@
       "deleteButton": "Delete",
       "imageGone": "The image no longer exists. Upload a new one or delete the block.",
       "coverGone": "The cover image no longer exists. Choose a new one.",
-      "imagesChanged": "An image was deleted while the article was saved. Choose the images again."
+      "imagesChanged": "An image was deleted while the article was saved. Choose the images again.",
+      "deleteFailed": "Could not delete the article"
     },
     "components": "Components",
     "content": "Front page",
