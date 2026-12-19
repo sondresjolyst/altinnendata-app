@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ConfirmDialog, fillTemplate } from '@sjolystinnovation/app-kit/ui';
@@ -22,26 +22,35 @@ export default function AdminAiPage() {
     const text = dict.admin.ai;
     const [connections, setConnections] = useState<McpConnection[]>([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
     // The connection the confirm dialog is about.
     const [removing, setRemoving] = useState<McpConnection | null>(null);
     const [busy, setBusy] = useState(false);
     const address = mcpUrl(process.env.NEXT_PUBLIC_API_URL ?? '');
 
+    const load = useCallback(() => {
+        return McpService.listConnections()
+            .then(list => { setConnections(list); setFailed(false); })
+            .catch(() => setFailed(true))
+            .finally(() => setLoading(false));
+    }, []);
+
     useEffect(() => {
         let current = true;
         McpService.listConnections()
-            .then(list => { if (current) setConnections(list); })
-            .catch(() => toast.error(text.loadFailed))
+            .then(list => { if (current) { setConnections(list); setFailed(false); } })
+            .catch(() => { if (current) setFailed(true); })
             .finally(() => { if (current) setLoading(false); });
         return () => { current = false; };
-    }, [text.loadFailed]);
+    }, []);
 
     const copy = async () => {
+        if (!address) return;
         try {
             await navigator.clipboard.writeText(address);
             toast.success(dict.admin.shop.copied);
         } catch {
-            toast.error(dict.admin.shop.actionFailed);
+            toast.error(text.copyFailed);
         }
     };
 
@@ -49,8 +58,10 @@ export default function AdminAiPage() {
         if (!removing) return;
         setBusy(true);
         try {
-            await McpService.revoke(removing.id);
+            const result = await McpService.revoke(removing.id);
             setConnections(list => list.filter(c => c.id !== removing.id));
+            // Already removed elsewhere, so the list may have changed in other ways too.
+            if (result === 'gone') await load();
         } catch {
             toast.error(text.removeFailed);
         } finally {
@@ -64,12 +75,13 @@ export default function AdminAiPage() {
             <section className="space-y-3">
                 <h2 className="font-bold text-gray-900">{text.address}</h2>
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
-                    <code className="min-w-0 break-all text-sm text-gray-900">{address}</code>
+                    <code className="min-w-0 break-all text-sm text-gray-900">{address ?? '-'}</code>
                     <button
+                        disabled={!address}
                         type="button"
                         onClick={() => void copy()}
                         aria-label={text.copy}
-                        className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50"
+                        className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
                     >
                         {dict.admin.shop.copyShort}
                     </button>
@@ -78,6 +90,7 @@ export default function AdminAiPage() {
                     <li>{text.step1}</li>
                     <li>{text.step2}</li>
                     <li>{text.step3}</li>
+                    <li>{text.step4}</li>
                 </ol>
             </section>
 
@@ -85,6 +98,8 @@ export default function AdminAiPage() {
                 <h2 className="font-bold text-gray-900">{text.connections}</h2>
                 {loading ? (
                     <p className="text-gray-500">{dict.common.loading}</p>
+                ) : failed ? (
+                    <p className="text-red-700">{text.loadFailed}</p>
                 ) : connections.length === 0 ? (
                     <p className="text-gray-500">{text.empty}</p>
                 ) : (

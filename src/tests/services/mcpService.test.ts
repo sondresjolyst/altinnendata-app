@@ -11,6 +11,11 @@ describe('mcpUrl', () => {
         expect(mcpUrl('https://altinnendata-api.prod.tumogroup.com/api')).toBe('https://altinnendata-api.prod.tumogroup.com/mcp');
         expect(mcpUrl('http://localhost:5277/api/')).toBe('http://localhost:5277/mcp');
     });
+
+    it('is null when the API address is empty or invalid', () => {
+        expect(mcpUrl('')).toBeNull();
+        expect(mcpUrl('not a url')).toBeNull();
+    });
 });
 
 describe('McpService', () => {
@@ -23,8 +28,16 @@ describe('McpService', () => {
 
     it('removes a connection by id', async () => {
         mocks.del.mockResolvedValue({ status: 204 });
-        await McpService.revoke('a b');
-        expect(mocks.del).toHaveBeenCalledWith('/mcp/connections/a%20b');
+        expect(await McpService.revoke('a b')).toBe('removed');
+        expect(mocks.del).toHaveBeenCalledWith('/mcp/connections/a%20b', expect.objectContaining({ validateStatus: expect.any(Function) }));
+    });
+
+    it('gives gone on a 404 and lets only 404 through as a success among the errors', async () => {
+        mocks.del.mockResolvedValue({ status: 404 });
+        expect(await McpService.revoke('a')).toBe('gone');
+        const { validateStatus } = mocks.del.mock.calls[0][1] as { validateStatus: (s: number) => boolean };
+        expect([204, 404].every(validateStatus)).toBe(true);
+        expect(validateStatus(409)).toBe(false);
     });
 
     it('throws when the removal fails', async () => {

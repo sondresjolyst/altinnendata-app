@@ -60,6 +60,8 @@ describe('the admin AI connection page', () => {
         expect(screen.getByText(text.step1)).toBeInTheDocument();
         expect(screen.getByText(text.step2)).toBeInTheDocument();
         expect(screen.getByText(text.step3)).toBeInTheDocument();
+        expect(screen.getByText(text.step4)).toBeInTheDocument();
+        expect(screen.getAllByRole('listitem').slice(0, 4).map(li => li.textContent)).toEqual([text.step1, text.step2, text.step3, text.step4]);
     });
 
     it('lists each app with host dates and a never-used note', async () => {
@@ -80,12 +82,6 @@ describe('the admin AI connection page', () => {
         expect(await screen.findByText(text.empty)).toBeInTheDocument();
     });
 
-    it('shows an error when the list cannot be loaded', async () => {
-        mcp.listConnections.mockRejectedValue(new Error('offline'));
-        render(withLocale(<AdminAiPage />));
-        await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.loadFailed));
-    });
-
     it('asks first and then removes the access and the row', async () => {
         mcp.revoke.mockResolvedValue(undefined);
         render(withLocale(<AdminAiPage />));
@@ -101,6 +97,47 @@ describe('the admin AI connection page', () => {
         await waitFor(() => expect(mcp.revoke).toHaveBeenCalledWith('a'));
         await waitFor(() => expect(screen.queryByText('Claude')).not.toBeInTheDocument());
         expect(screen.getByText('Annen app')).toBeInTheDocument();
+    });
+
+    it('drops the row and fetches the list again without an error when the app is already gone', async () => {
+        mcp.revoke.mockResolvedValue('gone');
+        render(withLocale(<AdminAiPage />));
+        const row = (await screen.findByText('Claude')).closest('li')!;
+        mcp.listConnections.mockResolvedValue([connection('b', 'Annen app')]);
+
+        fireEvent.click(within(row).getByRole('button', { name: text.revoke }));
+        const dialog = screen.getByText(text.revokeConfirm.replaceAll('{app}', 'Claude')).closest('[data-tone="danger"]') as HTMLElement;
+        fireEvent.click(within(dialog).getByRole('button', { name: text.revoke }));
+
+        await waitFor(() => expect(mcp.listConnections).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.queryByText('Claude')).not.toBeInTheDocument());
+        expect(toastSpies.error).not.toHaveBeenCalled();
+    });
+
+    it('shows the load error and not the empty text when the list cannot be loaded', async () => {
+        mcp.listConnections.mockRejectedValue(new Error('offline'));
+        render(withLocale(<AdminAiPage />));
+        expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+        expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+    });
+
+    it('says so when the address cannot be copied', async () => {
+        Object.assign(navigator, { clipboard: undefined });
+        render(withLocale(<AdminAiPage />));
+        await screen.findByText('Claude');
+        fireEvent.click(screen.getByRole('button', { name: text.copy }));
+        await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.copyFailed));
+    });
+
+    it('does not crash and has nothing to copy when the API address is empty', async () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+        try {
+            render(withLocale(<AdminAiPage />));
+            await screen.findByText('Claude');
+            expect(screen.getByRole('button', { name: text.copy })).toBeDisabled();
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 
     it('keeps the row and shows an error when the removal fails', async () => {
