@@ -572,3 +572,54 @@ describe('ArticleForm', () => {
         expect(link).toHaveAttribute('target', '_blank');
     });
 });
+
+const versionService = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), restore: vi.fn() }));
+vi.mock('@/services/versionService', async importOriginal => ({ ...(await importOriginal<object>()), default: versionService }));
+
+describe('ArticleForm version history', () => {
+    const versions = dict.admin.versions;
+    const entry = { number: 1, action: 'update', source: 'admin', clientName: null, createdAt: '2026-12-11T10:00:00Z', summary: 'Endring' };
+
+    beforeEach(() => {
+        window.localStorage.clear();
+        resetTestMocks();
+        setSession(makeSession({ user: { id: 'user-1', name: 'admin', email: 'a@b.no', roles: ['Admin'] }, accessToken: 't' }));
+        Object.values(versionService).forEach(fn => fn.mockReset());
+        versionService.list.mockResolvedValue([entry]);
+        fetchImageDimensions.mockReset().mockResolvedValue(null);
+    });
+
+    const openRestore = async () => {
+        fireEvent.click(screen.getByRole('button', { name: versions.title }));
+        await screen.findByText('Endring');
+        fireEvent.click(screen.getByRole('button', { name: versions.restore }));
+    };
+
+    it('is not offered for an article that is not saved yet', () => {
+        renderForm();
+        expect(screen.queryByRole('button', { name: versions.title })).not.toBeInTheDocument();
+    });
+
+    it('reloads the form with the restored article and leaves it clean', async () => {
+        versionService.restore.mockResolvedValue(article({ translations: [{ locale: 'no', title: 'Eldre tittel', summary: 'Eldre', sections: [] }], published: false }));
+        const { onSaved } = renderForm(article());
+        await openRestore();
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: versions.restore }));
+
+        await waitFor(() => expect(screen.getByLabelText(text.title)).toHaveValue('Eldre tittel'));
+        expect(versionService.restore).toHaveBeenCalledWith('article', 7, 1);
+        expect(onSaved).toHaveBeenCalled();
+        // The form is clean, so closing does not ask.
+        fireEvent.click(screen.getByRole('button', { name: text.close }));
+        expect(screen.queryByText(text.unsavedConfirm)).not.toBeInTheDocument();
+    });
+
+    it('is blocked by unsaved changes and restores nothing', async () => {
+        renderForm(article());
+        fireEvent.change(screen.getByLabelText(text.title), { target: { value: 'Ny tittel' } });
+        await openRestore();
+        expect(await screen.findByRole('dialog')).toHaveTextContent(versions.blocked);
+        expect(versionService.restore).not.toHaveBeenCalled();
+        expect(screen.getByLabelText(text.title)).toHaveValue('Ny tittel');
+    });
+});

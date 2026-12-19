@@ -111,3 +111,23 @@ describe('the admin articles page', () => {
         expect(await within(link).findByText(text.cardCount.replace('{n}', '4'))).toBeInTheDocument();
     });
 });
+
+describe('the admin articles page opened from the recent changes page', () => {
+    beforeEach(() => {
+        resetTestMocks();
+        Object.values(articles).forEach(fn => fn.mockReset());
+        articles.listAll.mockResolvedValue([]);
+    });
+
+    it('opens the edit view of the article named in the address', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=2');
+        articles.getForEdit.mockResolvedValue(full);
+        try {
+            render(withLocale(<AdminArticlesPage />));
+            expect(await screen.findByLabelText(text.title)).toHaveValue('Blå skjerm');
+            expect(articles.getForEdit).toHaveBeenCalledWith(2);
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
+    });
+});

@@ -30,6 +30,17 @@ export default function AdminFaqPage() {
 
     useEffect(() => { load(); }, [load]);
 
+    // A link from the recent changes page opens the item it names.
+    useEffect(() => {
+        const id = Number(new URLSearchParams(window.location.search).get('edit'));
+        if (!Number.isInteger(id) || id <= 0) return;
+        FaqService.listAll()
+            .then(list => setOpen(current => current ?? list.find(item => item.id === id) ?? null))
+            .catch(() => toast.error(text.loadFailed));
+        // Reads the address once, on arrival.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const closeForm = () => {
         setOpen(null);
         load();
@@ -105,6 +116,7 @@ export default function AdminFaqPage() {
                     item={editing}
                     takenAnchors={items.filter(item => item.id !== editing?.id).map(item => item.anchor)}
                     onSaved={closeForm}
+                    onRestored={restored => { setOpen(restored); load(); }}
                     onClose={() => setOpen(null)}
                     onDeleted={closeForm}
                 />

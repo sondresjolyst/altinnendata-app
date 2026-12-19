@@ -10,6 +10,7 @@ import { Alert, ConfirmDialog, fillTemplate, TextArea, TextInput, Toggle } from 
 import FaqService, { anchorFrom, ANCHOR_PATTERN, NESTEN_NY_ANCHOR, RESERVED_ANCHORS, type FaqItemAdmin, type FaqItemInput } from '@/services/faqService';
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
+import VersionHistory from '@/components/admin/VersionHistory';
 
 const LIMITS = { anchor: 80, question: 200, answer: 4000 } as const;
 
@@ -63,11 +64,13 @@ async function translatePair(texts: [string, string], to: Locale, signal: AbortS
     return Array.isArray(body.texts) && body.texts.length === 2 ? (body.texts as [string, string]) : null;
 }
 
-export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDeleted }: {
+export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClose, onDeleted }: {
     item: FaqItemAdmin | null;
     /** The anchors of the other items, so a clash shows before the save. */
     takenAnchors: string[];
     onSaved: (item: FaqItemAdmin) => void;
+    /** Called after a version is restored. The form stays open with the restored item. */
+    onRestored?: (item: FaqItemAdmin) => void;
     onClose: () => void;
     onDeleted: () => void;
 }) {
@@ -87,7 +90,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
     const [problem, setProblem] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
-    const [baseline] = useState(() => JSON.stringify(valuesOf(item)));
+    const [baseline, setBaseline] = useState(() => JSON.stringify(valuesOf(item)));
     const dirty = JSON.stringify({ drafts, anchor, published } satisfies FormValues) !== baseline;
     const [confirmingClose, setConfirmingClose] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -213,6 +216,19 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
         } finally {
             setSaving(false);
         }
+    };
+
+    /** Loads a restored version into the form, as if it had just been saved. */
+    const loadRestored = (result: FaqItemAdmin) => {
+        const next = valuesOf(result);
+        setDrafts(next.drafts);
+        setAnchor(next.anchor);
+        setAnchorEdited(true);
+        setPublished(next.published);
+        setBaseline(JSON.stringify(next));
+        setErrors({});
+        setProblem(null);
+        onRestored?.(result);
     };
 
     const runTranslation = async (target: Locale) => {
@@ -382,6 +398,8 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
                         </div>
                     </fieldset>
                 </div>
+
+                {item && <VersionHistory<FaqItemAdmin> kind="faq" id={item.id} dirty={dirty} onRestored={loadRestored} />}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-4">
                     <div>

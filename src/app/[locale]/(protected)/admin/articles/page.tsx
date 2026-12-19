@@ -26,6 +26,17 @@ export default function AdminArticlesPage() {
 
     useEffect(() => { load(); }, [load]);
 
+    // A link from the recent changes page opens the article it names.
+    useEffect(() => {
+        const id = Number(new URLSearchParams(window.location.search).get('edit'));
+        if (!Number.isInteger(id) || id <= 0) return;
+        ArticleService.getForEdit(id)
+            .then(setEditing)
+            .catch(() => toast.error(text.loadFailed));
+        // Reads the address once, on arrival.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const edit = async (id: number) => {
         try {
             setEditing(await ArticleService.getForEdit(id));

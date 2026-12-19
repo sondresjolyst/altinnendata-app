@@ -125,3 +125,21 @@ describe('the admin FAQ page', () => {
         expect(await within(link).findByText(dict.admin.articlesForm.cardCount.replace('{n}', '3'))).toBeInTheDocument();
     });
 });
+
+describe('the admin FAQ page opened from the recent changes page', () => {
+    beforeEach(() => {
+        resetTestMocks();
+        Object.values(faq).forEach(fn => fn.mockReset());
+    });
+
+    it('opens the edit view of the item named in the address', async () => {
+        window.history.pushState({}, '', '/no/admin/faq?edit=2');
+        faq.listAll.mockResolvedValue([entry(1, 'Første'), entry(2, 'Andre')]);
+        try {
+            render(withLocale(<AdminFaqPage />));
+            expect(await screen.findByLabelText(text.question)).toHaveValue('Andre');
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
+    });
+});

@@ -21,6 +21,7 @@ import type { Section } from '@/types/content';
 import ArticlePreview from './ArticlePreview';
 import { articleEditors, BlockErrorsContext, MAX_BLOCKS, type BlockErrors } from './ArticleSectionEditors';
 import { useFormErrors, type FormErrors } from './articleErrors';
+import VersionHistory from '@/components/admin/VersionHistory';
 
 const LIMITS = { title: 200, summary: 300, slug: 160 } as const;
 
@@ -333,6 +334,21 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
         }
     };
 
+    /** Loads a restored version into the form, as if it had just been saved. */
+    const loadRestored = (result: ArticleAdmin) => {
+        const next = valuesOf(result);
+        setSaved(result);
+        setDrafts(next.drafts);
+        setSlug(next.slug);
+        setCoverImageId(next.coverImageId);
+        setPublished(next.published);
+        setBaseline(JSON.stringify(next));
+        errors.set({ form: {}, blocks: {} });
+        setProblem(null);
+        draftStore.clear();
+        onSaved(result);
+    };
+
     /** Saves the article as it was last saved, only no longer published. Edits in the form stay as they are. */
     const unpublish = async () => {
         if (!saved) return;
@@ -539,6 +555,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                     </fieldset>
                 )}
             </div>
+
+            {saved && <VersionHistory<ArticleAdmin> kind="article" id={saved.id} dirty={dirty} onRestored={loadRestored} />}
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-4">
                 <div>

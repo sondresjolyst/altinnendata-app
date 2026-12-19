@@ -345,3 +345,55 @@ describe('FaqForm', () => {
         });
     });
 });
+
+const versionService = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), restore: vi.fn() }));
+vi.mock('@/services/versionService', async importOriginal => ({ ...(await importOriginal<object>()), default: versionService }));
+
+describe('FaqForm version history', () => {
+    const versions = dict.admin.versions;
+    const entry = { number: 1, action: 'update', source: 'mcp', clientName: 'Claude', createdAt: '2026-12-11T10:00:00Z', summary: 'Endring' };
+
+    beforeEach(() => {
+        resetTestMocks();
+        Object.values(versionService).forEach(fn => fn.mockReset());
+        versionService.list.mockResolvedValue([entry]);
+    });
+
+    const openRestore = async () => {
+        fireEvent.click(screen.getByRole('button', { name: versions.title }));
+        await screen.findByText('Endring');
+        fireEvent.click(screen.getByRole('button', { name: versions.restore }));
+    };
+
+    it('is not offered for a new item', () => {
+        renderForm();
+        expect(screen.queryByRole('button', { name: versions.title })).not.toBeInTheDocument();
+    });
+
+    it('reloads the form with the restored item and tells the page', async () => {
+        const restored = item({ translations: [{ locale: 'no', question: 'Gammelt spørsmål', answer: 'Gammelt svar' }], isPublished: false });
+        versionService.restore.mockResolvedValue(restored);
+        const onRestored = vi.fn();
+        render(
+            <DictionaryProvider locale="no">
+                <FaqForm item={item()} takenAnchors={[]} onSaved={vi.fn()} onRestored={onRestored} onClose={vi.fn()} onDeleted={vi.fn()} />
+            </DictionaryProvider>,
+        );
+        await openRestore();
+        fireEvent.click(within(await screen.findByRole('dialog', { name: versions.restore })).getByRole('button', { name: versions.restore }));
+
+        await waitFor(() => expect(field(text.question)).toHaveValue('Gammelt spørsmål'));
+        expect(field(text.answer)).toHaveValue('Gammelt svar');
+        expect(versionService.restore).toHaveBeenCalledWith('faq', 4, 1);
+        expect(onRestored).toHaveBeenCalledWith(restored);
+    });
+
+    it('is blocked by unsaved changes and restores nothing', async () => {
+        renderForm(item());
+        type(text.question, 'Endret');
+        await openRestore();
+        expect(await screen.findByText(versions.blocked)).toBeInTheDocument();
+        expect(versionService.restore).not.toHaveBeenCalled();
+        expect(field(text.question)).toHaveValue('Endret');
+    });
+});
