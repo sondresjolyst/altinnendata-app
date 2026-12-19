@@ -1,18 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { JsonLd } from '@sjolystinnovation/app-kit/seo';
-import type { FaqItem } from '@/services/faqService';
-import { publicGet } from '@/lib/publicApi';
-import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
-import { isLocale, LOCALES, type Locale } from '@/i18n/config';
+import { fetchPublicFaq } from '@/services/faqService';
+import { isLocale, LOCALES } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { pageMetadata, breadcrumbNode, absoluteLocaleUrl, localePath } from '@/lib/seo/site';
 import { faqPageNode } from '@/lib/seo/schema/faq';
 
 export const revalidate = 60;
-
-const fetchFaq = async (locale: Locale) =>
-    await publicGet<FaqItem[]>(`/faq?locale=${locale}`, { tags: [REVALIDATE_TARGETS.faq] }) ?? [];
 
 /** A blank line starts a new paragraph. A single line break stays a line break. */
 const paragraphs = (answer: string) => answer.split(/\n\s*\n/).map(p => p.trim()).filter(p => p !== '');
@@ -21,16 +16,21 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     const { locale } = await params;
     if (!isLocale(locale)) return {};
     const dict = getDictionary(locale);
-    const lists = await Promise.all(LOCALES.map(async l => [l, await fetchFaq(l)] as const));
+    const lists = await Promise.all(LOCALES.map(async l => [l, await fetchPublicFaq(l)] as const));
+    const filled = lists.filter(([, items]) => items.length > 0).map(([l]) => l);
+    const empty = !filled.includes(locale);
 
-    return pageMetadata({
+    const metadata = pageMetadata({
         locale,
         path: '/faq',
         title: dict.faq.title,
         description: dict.faq.intro,
-        // Only the languages with questions, so no empty page is offered as a translation.
-        locales: lists.filter(([, items]) => items.length > 0).map(([l]) => l),
+        // Only the languages with questions, so no empty page is offered as a translation. An empty
+        // page names only itself, which matches the filled pages leaving it out.
+        locales: empty ? [locale] : filled,
     });
+    // An empty page stays out of search results until it has questions.
+    return empty ? { ...metadata, robots: { index: false, follow: true } } : metadata;
 }
 
 export default async function FaqPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -38,7 +38,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
     if (!isLocale(locale)) notFound();
 
     const dict = getDictionary(locale);
-    const items = await fetchFaq(locale);
+    const items = await fetchPublicFaq(locale);
     const pageUrl = absoluteLocaleUrl(locale, '/faq');
 
     return (

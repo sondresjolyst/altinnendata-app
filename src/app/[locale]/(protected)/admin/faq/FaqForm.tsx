@@ -7,7 +7,7 @@ import { apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { Alert, ConfirmDialog, fillTemplate, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
-import FaqService, { anchorFrom, ANCHOR_PATTERN, type FaqItemAdmin, type FaqItemInput } from '@/services/faqService';
+import FaqService, { anchorFrom, ANCHOR_PATTERN, NESTEN_NY_ANCHOR, RESERVED_ANCHORS, type FaqItemAdmin, type FaqItemInput } from '@/services/faqService';
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 
@@ -156,6 +156,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
         const trimmed = anchor.trim();
         if (trimmed === '') found.anchor = text.anchorRequired;
         else if (!ANCHOR_PATTERN.test(trimmed)) found.anchor = text.anchorInvalid;
+        else if (RESERVED_ANCHORS.includes(trimmed)) found.anchor = text.anchorReserved;
         else if (takenAnchors.includes(trimmed)) found.anchor = text.anchorTaken;
         for (const l of locales) {
             if (drafts[l].question.trim() === '') found[`${l}.question`] = text.questionRequired;
@@ -283,7 +284,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
             <div className="max-h-[90vh] overflow-y-auto p-6 space-y-5">
                 <div className="flex items-center justify-between gap-3">
                     <h2 id={headingId} className="font-bold text-gray-900">{item ? text.editItem : text.newItem}</h2>
-                    <button type="button" onClick={close} aria-label={shared.close} className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100">
+                    <button type="button" onClick={close} disabled={saving} aria-label={shared.close} className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-50">
                         <XMarkIcon className="h-5 w-5" />
                     </button>
                 </div>
@@ -316,6 +317,9 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
                     <p className="mt-1 text-xs text-gray-500">
                         {fillTemplate(text.anchorHelp, { path: `/faq#${anchor.trim() || '…'}` })}
                     </p>
+                    {item?.anchor === NESTEN_NY_ANCHOR && (
+                        <p className="mt-1 text-xs text-gray-500">{text.nestenNyNote}</p>
+                    )}
                 </div>
 
                 <div className="space-y-4">
@@ -392,7 +396,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onClose, onDelete
                         )}
                     </div>
                     <div className="flex gap-2">
-                        <button type="button" onClick={close} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900">
+                        <button type="button" onClick={close} disabled={saving} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900 disabled:opacity-50">
                             {shared.close}
                         </button>
                         <button

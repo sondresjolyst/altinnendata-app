@@ -107,6 +107,24 @@ describe('FAQ page', () => {
         expect(meta.title).toEqual(expect.stringContaining('Spørsmål og svar'));
         expect(meta.alternates?.canonical).toBe('/no/faq');
         expect(meta.alternates?.languages).toEqual({ no: '/no/faq', 'x-default': '/no/faq' });
+        expect(meta.robots).not.toEqual(expect.objectContaining({ index: false }));
+    });
+
+    it('keeps a language without questions out of search results and names only itself', async () => {
+        mockFaq({ no: items });
+        const meta = await generateMetadata(params('en'));
+
+        expect(meta.robots).toEqual({ index: false, follow: true });
+        expect(meta.alternates?.canonical).toBe('/en/faq');
+        expect(meta.alternates?.languages).toEqual({ en: '/en/faq' });
+    });
+
+    it('indexes both languages when both have questions', async () => {
+        mockFaq({ no: items, en: items });
+        const meta = await generateMetadata(params('en'));
+
+        expect(meta.robots).not.toEqual(expect.objectContaining({ index: false }));
+        expect(meta.alternates?.languages).toEqual({ no: '/no/faq', en: '/en/faq', 'x-default': '/no/faq' });
     });
 });
 

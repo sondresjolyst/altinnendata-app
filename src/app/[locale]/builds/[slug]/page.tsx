@@ -17,11 +17,12 @@ import { getDictionary } from '@/i18n/dictionaries';
 import { pageMetadata, breadcrumbNode, absoluteLocaleUrl, localePath } from '@/lib/seo/site';
 import { JsonLd } from '@sjolystinnovation/app-kit/seo';
 import { productNode } from '@/lib/seo/schema/product';
+import { faqHasAnchor, NESTEN_NY_ANCHOR } from '@/services/faqService';
 
 export const revalidate = 60;
 
 /** Most build titles say "Nesten Ny", which the FAQ explains. */
-const NESTEN_NY = /nesten\s*ny/i;
+const NESTEN_NY = /nesten[\s-]*ny/i;
 
 const fetchBuild = (slug: string, locale: Locale) =>
     publicGet<BuildDetail>(`/builds/${slugSegment(slug)}?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] });
@@ -51,6 +52,9 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
 
     // A failed fetch means no buy button, never a failed page.
     const shop = await publicGetOptional<ShopConfig>(`/shop/config?locale=${locale}`, { tags: [REVALIDATE_TARGETS.shop] });
+
+    // Links only to an answer that is published in this language. A failed fetch means no link.
+    const explainNestenNy = NESTEN_NY.test(build.title) && await faqHasAnchor(locale, NESTEN_NY_ANCHOR);
 
     const dict = getDictionary(locale);
     const status = build.availability.toLowerCase() as 'available' | 'reserved' | 'sold';
@@ -88,9 +92,9 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
 
                     <h1 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight text-gray-900 break-words">{build.title}</h1>
 
-                    {NESTEN_NY.test(build.title) && (
+                    {explainNestenNy && (
                         <Link
-                            href={localeHref(locale, '/faq#nesten-ny')}
+                            href={localeHref(locale, `/faq#${NESTEN_NY_ANCHOR}`)}
                             className="mt-2 inline-block text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900"
                         >
                             {dict.builds.nestenNy}

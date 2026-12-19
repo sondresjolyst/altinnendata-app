@@ -311,6 +311,7 @@
       "answerHelp": "En tom linje gir nytt avsnitt.",
       "anchor": "Adresse",
       "anchorHelp": "Små bokstaver, tall og bindestrek. Lenken blir {path}.",
+      "nestenNyNote": "Datamaskinsidene lenker hit. Endrer du adressen, forsvinner lenken der.",
       "published": "Publisert",
       "save": "Lagre spørsmål",
       "delete": "Slett spørsmål",
@@ -327,7 +328,8 @@
       "questionRequired": "Skriv et spørsmål.",
       "answerRequired": "Skriv et svar.",
       "anchorRequired": "Skriv en adresse.",
-      "anchorInvalid": "Bruk bare små bokstaver (a-z), tall og bindestrek.",
+      "anchorInvalid": "Bruk bare små bokstaver (a-z), tall og bindestrek. Start og slutt med en bokstav eller et tall.",
+      "anchorReserved": "Denne adressen er reservert. Velg en annen.",
       "anchorTaken": "Adressen er allerede i bruk. Velg en annen.",
       "changed": "Spørsmålet ble endret mens det ble lagret. Last siden på nytt og prøv igjen.",
       "errorsFound": "Noe må rettes før spørsmålet kan lagres. Se feltene som er merket med rødt."

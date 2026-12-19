@@ -32,6 +32,10 @@ describe('REVALIDATE_TARGETS.faq', () => {
         expect(paths).toContain('/en/faq');
         expect(paths).toContain('/sitemap.xml');
     });
+
+    it('lists the build pages, which link to the FAQ', () => {
+        expect(TARGET_PATHS[REVALIDATE_TARGETS.faq]).toContain('/no/builds/[slug]');
+    });
 });
 
 describe('FaqService', () => {
@@ -83,6 +87,8 @@ describe('anchorFrom', () => {
         ['Kan jeg hente PC-en selv?', 'kan-jeg-hente-pc-en-selv'],
         ['Ærlig talt, øl og blåbær', 'aerlig-talt-ol-og-blabaer'],
         ['  ?? ', ''],
+        ['- Hei -', 'hei'],
+        ['«Nesten Ny»', 'nesten-ny'],
     ])('makes %s into %s', (question, anchor) => {
         expect(anchorFrom(question)).toBe(anchor);
     });

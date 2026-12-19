@@ -311,6 +311,7 @@
       "answerHelp": "A blank line starts a new paragraph.",
       "anchor": "Address",
       "anchorHelp": "Lowercase letters, digits and hyphens. The link becomes {path}.",
+      "nestenNyNote": "The PC pages link here. If you change the address, that link goes away.",
       "published": "Published",
       "save": "Save question",
       "delete": "Delete question",
@@ -327,7 +328,8 @@
       "questionRequired": "Write a question.",
       "answerRequired": "Write an answer.",
       "anchorRequired": "Write an address.",
-      "anchorInvalid": "Use only lowercase letters (a-z), digits and hyphens.",
+      "anchorInvalid": "Use only lowercase letters (a-z), digits and hyphens. Start and end with a letter or digit.",
+      "anchorReserved": "This address is reserved. Choose another.",
       "anchorTaken": "That address is already in use. Choose another.",
       "changed": "The question changed while saving. Reload the page and try again.",
       "errorsFound": "Fix the fields marked in red before the question can be saved."

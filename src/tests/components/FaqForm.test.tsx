@@ -103,6 +103,24 @@ describe('FaqForm', () => {
             expect(service.update).not.toHaveBeenCalled();
         });
 
+        it.each(['-nesten-ny', 'nesten-ny-', '-'])('refuses the anchor %s, which does not start and end with a letter or digit', async value => {
+            renderForm(item());
+            type(text.anchor, value);
+            fireEvent.click(saveButton());
+
+            expect(await screen.findByText(text.anchorInvalid)).toBeInTheDocument();
+            expect(service.update).not.toHaveBeenCalled();
+        });
+
+        it('refuses the reserved anchor main', async () => {
+            renderForm(item());
+            type(text.anchor, 'main');
+            fireEvent.click(saveButton());
+
+            expect(await screen.findByText(text.anchorReserved)).toBeInTheDocument();
+            expect(service.update).not.toHaveBeenCalled();
+        });
+
         it('refuses an anchor another item has', async () => {
             renderForm(item(), ['garanti']);
             type(text.anchor, 'garanti');
@@ -136,7 +154,7 @@ describe('FaqForm', () => {
         });
 
         it('shows a taken anchor from the API at the anchor field', async () => {
-            service.update.mockRejectedValue(new Error('Another FAQ item already uses that anchor.'));
+            service.update.mockRejectedValue(new Error('Another question already uses that anchor.'));
             renderForm(item());
             fireEvent.click(saveButton());
 
@@ -176,6 +194,47 @@ describe('FaqForm', () => {
             translations: [{ locale: 'no', question: 'Hva betyr «Nesten Ny»?', answer: 'En blanding.\n\nAv deler.' }],
         });
         expect(toastSpies.success).toHaveBeenCalledWith(text.saved);
+    });
+
+    it('sends the English translation unchanged when only the Norwegian is edited', async () => {
+        const en = { locale: 'en', question: 'What does "Nesten Ny" mean?', answer: 'A mix.\n\nOf parts.' };
+        service.update.mockResolvedValue(item());
+        renderForm(item({ translations: [...item().translations, en] }));
+        type(text.question, 'Hva betyr «Nesten Ny» egentlig?');
+        fireEvent.click(saveButton());
+
+        await waitFor(() => expect(service.update).toHaveBeenCalled());
+        expect(service.update).toHaveBeenCalledWith(4, {
+            anchor: 'nesten-ny',
+            isPublished: true,
+            translations: [
+                { locale: 'no', question: 'Hva betyr «Nesten Ny» egentlig?', answer: 'En blanding.' },
+                en,
+            ],
+        });
+    });
+
+    it('turns off both close buttons while saving', async () => {
+        let finish: (value: FaqItemAdmin) => void = () => {};
+        service.update.mockReturnValue(new Promise<FaqItemAdmin>(resolve => { finish = resolve; }));
+        const { onSaved } = renderForm(item());
+        fireEvent.click(saveButton());
+
+        const [cross, close] = screen.getAllByRole('button', { name: shared.close });
+        await waitFor(() => expect(cross).toBeDisabled());
+        expect(close).toBeDisabled();
+        finish(item());
+        await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    });
+
+    it('tells the owner that the build pages link to the nesten-ny item', () => {
+        renderForm(item());
+        expect(screen.getByText(text.nestenNyNote)).toBeInTheDocument();
+    });
+
+    it('has no such note on other items', () => {
+        renderForm(item({ anchor: 'garanti' }));
+        expect(screen.queryByText(text.nestenNyNote)).not.toBeInTheDocument();
     });
 
     it('saves an unpublished item when the switch is turned off', async () => {
