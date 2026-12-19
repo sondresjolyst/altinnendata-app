@@ -43,8 +43,8 @@ const existing: BuildAdmin = {
     sortOrder: 0,
     translations: [{ locale: 'no', title: 'Ryzen-maskin', summary: null, description: null }],
     components: [
-        { id: 1, componentPartId: null, componentCategoryId: null, categoryKey: null, categoryName: null, manufacturerName: null, name: 'Ryzen 5', details: null, condition: { id: 1, key: 'used', name: 'Brukt' }, sortOrder: 0 },
-        { id: 2, componentPartId: null, componentCategoryId: null, categoryKey: null, categoryName: null, manufacturerName: null, name: 'RTX 3060', details: null, condition: null, sortOrder: 1 },
+        { id: 1, componentPartId: null, componentCategoryId: null, categoryKey: null, categoryName: null, manufacturerName: null, name: 'Ryzen 5', details: null, condition: { id: 1, key: 'used', name: 'Brukt' }, sortOrder: 0, translations: [] },
+        { id: 2, componentPartId: null, componentCategoryId: null, categoryKey: null, categoryName: null, manufacturerName: null, name: 'RTX 3060', details: null, condition: null, sortOrder: 1, translations: [] },
     ],
     imageIds: [],
     createdAt: '2026-10-01T10:00:00Z',

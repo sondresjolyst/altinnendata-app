@@ -1,6 +1,7 @@
 import axios from 'axios';
 import axiosInstance from './axiosInstance';
 import { request } from '@sjolystinnovation/app-kit/api';
+import type { PartTranslation } from './componentService';
 import { REVALIDATE_TARGETS, revalidateTarget } from '@/lib/cacheTags';
 import { contentImagePath } from '@sjolystinnovation/app-kit/ui';
 import type { Locale } from '@/i18n/config';
@@ -18,6 +19,8 @@ export interface BuildComponent {
     details: string | null;
     condition: ComponentConditionRef | null;
     sortOrder: number;
+    /** The line's own text in the other locales. */
+    translations: PartTranslation[];
 }
 
 /** A part's condition in the requested locale, e.g. "Brukt". */
@@ -116,6 +119,7 @@ export interface BuildInput {
         name: string | null;
         details: string | null;
         sortOrder: number;
+        translations: PartTranslation[];
     }>;
 }
 

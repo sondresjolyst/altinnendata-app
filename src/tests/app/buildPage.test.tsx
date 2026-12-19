@@ -12,6 +12,7 @@ vi.mock('@/components/shop/BuyButton', () => ({
 const component = (id: number, overrides: Partial<BuildComponent>): BuildComponent => ({
     id,
     componentPartId: null,
+    translations: [],
     componentCategoryId: null,
     categoryKey: null,
     categoryName: 'Grafikkort',
