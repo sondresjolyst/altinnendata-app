@@ -28,8 +28,13 @@ describe('fetchImageDimensions', () => {
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('yields no dimensions when the request fails', async () => {
+    it('yields null when the request fails, so a caller can tell it from a missing image', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+        expect(await fetchImageDimensions(['a'])).toBeNull();
+    });
+
+    it('yields an empty map when the API measures none of the images', async () => {
+        mockFetch([]);
         expect(await fetchImageDimensions(['a'])).toEqual({});
     });
 });

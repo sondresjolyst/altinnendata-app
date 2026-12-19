@@ -54,14 +54,17 @@ export default async function ArticlePage({ params }: { params: Promise<{ locale
     const article = lookup?.status === 'found' ? lookup.article : null;
     if (!article) notFound();
 
-    const imageDimensions = await fetchImageDimensions(
+    const measured = await fetchImageDimensions(
         [article.coverImageId, ...article.sections.map(section => (section.type === 'image' ? section.imageId : null))],
         [REVALIDATE_TARGETS.articles],
     );
-    // The API cannot measure an image that was deleted, so a section without dimensions would show a broken image.
-    const sections = article.sections.filter(section =>
-        section.type !== 'image' || (section.imageId != null && imageDimensions[section.imageId] != null));
-    const cover = article.coverImageId != null ? imageDimensions[article.coverImageId] : undefined;
+    // The API cannot measure a deleted image, so an image it left out would show broken. When the
+    // request itself failed, nothing is known, so every image stays and loads without a reserved size.
+    const exists = (id: string | null): id is string => id != null && (measured == null || measured[id] != null);
+    const sections = article.sections.filter(section => section.type !== 'image' || exists(section.imageId));
+    const coverId = exists(article.coverImageId) ? article.coverImageId : null;
+    const cover = coverId != null ? measured?.[coverId] : undefined;
+    const imageDimensions = measured ?? {};
 
     const dict = getDictionary(locale);
     const pageUrl = absoluteLocaleUrl(locale, `/articles/${article.slug}`);
@@ -70,7 +73,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ locale
     return (
         <article className="pb-16">
             <JsonLd nodes={[
-                articleNode(article, locale, pageUrl),
+                articleNode({ ...article, coverImageId: coverId }, locale, pageUrl),
                 breadcrumbNode([
                     { name: dict.nav.home, path: localePath(locale) },
                     { name: dict.articles.title, path: localePath(locale, '/articles') },
@@ -96,14 +99,14 @@ export default async function ArticlePage({ params }: { params: Promise<{ locale
                     )}
                 </p>
 
-                {cover && (
+                {coverId != null && (
                     <ContentImage
-                        imageId={article.coverImageId}
+                        imageId={coverId}
                         alt={article.title}
                         priority
                         sizes="(max-width: 768px) 100vw, 768px"
-                        width={cover.width}
-                        height={cover.height}
+                        width={cover?.width}
+                        height={cover?.height}
                         className="mt-8 w-full h-auto max-h-[70vh] rounded-2xl object-cover"
                     />
                 )}

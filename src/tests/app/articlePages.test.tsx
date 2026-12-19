@@ -106,6 +106,28 @@ describe('article page', () => {
         expect(screen.getByRole('heading', { name: 'Etter' })).toBeInTheDocument();
     });
 
+    it('keeps the cover and every image when the sizes cannot be fetched', async () => {
+        vi.mocked(publicGet).mockResolvedValue(found(article({
+            sections: [image('s2', 'first', 'Første bilde'), image('s3', 'second', 'Andre bilde')],
+        })));
+        vi.mocked(publicGetOptional).mockResolvedValue(null);
+        render(await ArticlePage(params()));
+
+        for (const name of ['PC-en starter ikke', 'Første bilde', 'Andre bilde']) {
+            expect(screen.getByRole('img', { name })).not.toHaveAttribute('width');
+        }
+    });
+
+    it('drops a deleted cover from the page and from the structured data', async () => {
+        mockApi(found(article()), ['cover']);
+        const { container } = render(await ArticlePage(params()));
+
+        expect(screen.queryByRole('img', { name: 'PC-en starter ikke' })).not.toBeInTheDocument();
+        const json = container.querySelector('script[type="application/ld+json"]')?.textContent ?? '';
+        expect(json).toContain('"@type":"Article"');
+        expect(json).not.toContain('/content-images/cover');
+    });
+
     it('sends a moved article to its current slug for good', async () => {
         mockApi({ status: 'moved', slug: 'ny-slug', article: null });
 
