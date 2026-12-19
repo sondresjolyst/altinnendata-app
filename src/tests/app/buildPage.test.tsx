@@ -115,3 +115,28 @@ describe('build page buy button', () => {
         expect(screen.queryByText('Tilstand:')).not.toBeInTheDocument();
     });
 });
+
+describe('build page FAQ link', () => {
+    const renderTitled = async (title: string, locale = 'no') => {
+        vi.mocked(publicGet).mockResolvedValue({ ...build([]), title });
+        render(await BuildPage({ params: Promise.resolve({ locale, slug: 'gaming-pc' }) }));
+    };
+
+    it.each(['Nesten Ny Gaming PC', 'Gaming PC (nesten ny)', 'NestenNy RTX 3070'])('links %s to the FAQ answer', async title => {
+        await renderTitled(title);
+
+        expect(screen.getByRole('link', { name: 'Hva betyr «Nesten Ny»?' })).toHaveAttribute('href', '/no/faq#nesten-ny');
+    });
+
+    it('links in English on the English page', async () => {
+        await renderTitled('Nesten Ny Gaming PC', 'en');
+
+        expect(screen.getByRole('link', { name: 'What does "Nesten Ny" mean?' })).toHaveAttribute('href', '/en/faq#nesten-ny');
+    });
+
+    it.each(['Gaming PC', 'Ny Gaming PC', 'Nesten helt ny PC'])('shows no link for %s', async title => {
+        await renderTitled(title);
+
+        expect(screen.queryByRole('link', { name: /Nesten Ny/ })).not.toBeInTheDocument();
+    });
+});

@@ -3,6 +3,7 @@ import { publicGet, publicGetWithMeta } from '@/lib/publicApi';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
 import { BuildSummary } from '@/services/buildService';
 import type { ArticleSummary } from '@/services/articleService';
+import type { FaqItem } from '@/services/faqService';
 import { Section } from '@/types/content';
 import { LegalPage } from '@/services/legalService';
 import { LOCALES, type Locale } from '@/i18n/config';
@@ -38,6 +39,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         publicGet<ArticleSummary[]>(`/articles?locale=${locale}`, { tags: [REVALIDATE_TARGETS.articles] })
             .then(list => list ?? []));
 
+    const faq = await site.forEachLocale(locale =>
+        publicGet<FaqItem[]>(`/faq?locale=${locale}`, { tags: [REVALIDATE_TARGETS.faq] })
+            .then(list => list ?? []));
+
     const legal = await site.legalEntries({
         updatedAt: async (key, locale) =>
             (await publicGet<LegalPage>(`/content/legal/${key}?locale=${locale}`, { tags: [REVALIDATE_TARGETS.legal] }))?.updatedAt,
@@ -56,6 +61,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             locales: LOCALES.filter(locale => (articles[locale] ?? []).length > 0),
             lastModified: newest(articles),
         }),
+        // The FAQ items carry no timestamp in the public list, so the page goes undated.
+        ...localeEntries('/faq', { locales: LOCALES.filter(locale => (faq[locale] ?? []).length > 0) }),
         ...localeEntries('/contact'),
         ...legal,
         ...itemEntries('/builds', builds),

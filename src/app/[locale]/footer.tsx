@@ -37,6 +37,7 @@ export default function Footer({ company, consentSettings = false }: { company: 
 
                 <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-gray-600">
                     <Link href={href('/articles')} className="hover:text-gray-900">{dict.nav.articles}</Link>
+                    <Link href={href('/faq')} className="hover:text-gray-900">{dict.nav.faq}</Link>
                     <Link href={href('/contact')} className="hover:text-gray-900">{dict.nav.contact}</Link>
                     <Link href={href('/terms')} className="hover:text-gray-900">{dict.footer.terms}</Link>
                     <Link href={href('/privacy')} className="hover:text-gray-900">{dict.footer.privacy}</Link>

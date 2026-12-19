@@ -20,6 +20,9 @@ import { productNode } from '@/lib/seo/schema/product';
 
 export const revalidate = 60;
 
+/** Most build titles say "Nesten Ny", which the FAQ explains. */
+const NESTEN_NY = /nesten\s*ny/i;
+
 const fetchBuild = (slug: string, locale: Locale) =>
     publicGet<BuildDetail>(`/builds/${slugSegment(slug)}?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] });
 
@@ -84,6 +87,15 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                     </span>
 
                     <h1 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight text-gray-900 break-words">{build.title}</h1>
+
+                    {NESTEN_NY.test(build.title) && (
+                        <Link
+                            href={localeHref(locale, '/faq#nesten-ny')}
+                            className="mt-2 inline-block text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900"
+                        >
+                            {dict.builds.nestenNy}
+                        </Link>
+                    )}
 
                     {build.summary && <p className="mt-3 text-gray-600">{build.summary}</p>}
 

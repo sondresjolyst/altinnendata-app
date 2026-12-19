@@ -11,6 +11,7 @@ const revalidateTargets = defineRevalidateTargets({
         // The buy button and the checkout page read the shop settings.
         shop: { pages: ['/builds/[slug]', '/builds/[slug]/buy'] },
         articles: { pages: ['/articles', '/articles/[slug]'], root: ['/sitemap.xml'] },
+        faq: { pages: ['/faq'], root: ['/sitemap.xml'] },
         legal: { pages: ['/terms', '/privacy', '/cookies'], root: ['/sitemap.xml'] },
         // Every page renders branding through the layout, and so does /icon: the tag reaches them all.
         branding: {},
