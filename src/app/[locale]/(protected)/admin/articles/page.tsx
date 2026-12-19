@@ -57,8 +57,8 @@ export default function AdminArticlesPage() {
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
-                <h2 className="font-bold text-gray-900">{dict.admin.articles}</h2>
+            {/* The admin shell already shows the page title. */}
+            <div className="flex items-center justify-end">
                 <button
                     onClick={() => { setCreating(true); setEditing(null); }}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-primary text-primary-foreground font-semibold px-4 py-2 text-sm hover:brightness-95 transition"

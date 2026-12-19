@@ -33,6 +33,18 @@ const emptyDraft = (): Draft => ({ title: '', summary: '', sections: [] });
 
 const hasContent = (draft: Draft) => draft.title.trim() !== '' || draft.summary.trim() !== '' || draft.sections.length > 0;
 
+/**
+ * Gives the confirm button of a ConfirmDialog inside it the danger colour, through the button tokens
+ * app-kit lets a scope override. The wrapper adds no box of its own.
+ */
+function Danger({ children }: { children: React.ReactNode }) {
+    return (
+        <div data-tone="danger" className="contents [--color-button-primary-bg:var(--color-red-600)] [--color-button-primary-text:var(--color-white)]">
+            {children}
+        </div>
+    );
+}
+
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
 /** What the form edits, as the draft stores it and as the unsaved check compares it. */
@@ -146,8 +158,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
         setPreviewing(false);
         const withErrors = LOCALES.filter(l => errors.inLocale(found, l));
         if (withErrors.length > 0 && !withErrors.includes(activeLocale)) setActiveLocale(withErrors[0]);
+        // The alert at the top of the form stays in view below the navbar, so no toast is needed.
         setShownErrors(n => n + 1);
-        toast.error(text.errorsFound);
     };
 
     /** The languages saved: Norwegian always, English once anything is written in it. */
@@ -221,7 +233,6 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                 show({ form: { slug: text.slugTaken }, blocks: {} });
             } else {
                 setProblem(/changed while saving/i.test(message) ? text.changed : message);
-                toast.error(message);
             }
         } finally {
             setSaving(false);
@@ -316,15 +327,20 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                     </div>
                 </Alert>
             )}
-            {problem && <Alert variant="error">{problem}</Alert>}
-            {errors.any(errors.current) && (
-                <Alert variant="error">
-                    <p>{text.errorsFound}</p>
-                    {errors.current.form.general && <p className="mt-1">{errors.current.form.general}</p>}
-                    {errorLocales.length > 0 && (
-                        <p className="mt-1">{fillTemplate(text.errorsIn, { locales: errorLocales.map(l => LOCALE_LABELS[l]).join(', ') })}</p>
+            {(problem || errors.any(errors.current)) && (
+                // Sticks below the site navbar, so it stays in view while the form scrolls to the marked field.
+                <div className="sticky top-20 z-30 space-y-2 shadow-sm">
+                    {problem && <Alert variant="error">{problem}</Alert>}
+                    {errors.any(errors.current) && (
+                        <Alert variant="error">
+                            <p>{text.errorsFound}</p>
+                            {errors.current.form.general && <p className="mt-1">{errors.current.form.general}</p>}
+                            {errorLocales.length > 0 && (
+                                <p className="mt-1">{fillTemplate(text.errorsIn, { locales: errorLocales.map(l => LOCALE_LABELS[l]).join(', ') })}</p>
+                            )}
+                        </Alert>
                     )}
-                </Alert>
+                </div>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -390,7 +406,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                         <div className="flex flex-wrap items-center gap-2">
                             {progress ? (
                                 <>
-                                    <span className="text-xs text-gray-600">
+                                    <span className="text-sm text-gray-700">
                                         {progress.total > 0
                                             ? fillTemplate(text.translating, { done: String(progress.done), total: String(progress.total) })
                                             : dict.admin.translating}
@@ -399,7 +415,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                                     <button
                                         type="button"
                                         onClick={() => translation.current?.abort()}
-                                        className="rounded-lg px-3 py-1.5 text-xs text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-50"
                                     >
                                         {text.cancel}
                                     </button>
@@ -506,37 +522,41 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             )}
 
             {confirmingClose && (
-                <ConfirmDialog
-                    title={text.unsavedTitle}
-                    message={text.unsavedConfirm}
-                    confirmLabel={text.closeWithoutSaving}
-                    strings={dialogStrings}
-                    onConfirm={() => { setConfirmingClose(false); onClose(); }}
-                    onClose={() => setConfirmingClose(false)}
-                />
+                <Danger>
+                    <ConfirmDialog
+                        title={text.unsavedTitle}
+                        message={text.unsavedConfirm}
+                        confirmLabel={text.closeWithoutSaving}
+                        strings={dialogStrings}
+                        onConfirm={() => { setConfirmingClose(false); onClose(); }}
+                        onClose={() => setConfirmingClose(false)}
+                    />
+                </Danger>
             )}
 
             {confirmingDelete && saved && (
-                <ConfirmDialog
-                    title={text.delete}
-                    message={text.deleteConfirm}
-                    confirmLabel={text.delete}
-                    strings={dialogStrings}
-                    busy={deleting}
-                    onConfirm={() => void remove()}
-                    onClose={() => setConfirmingDelete(false)}
-                >
-                    {saved.published && (
-                        <button
-                            type="button"
-                            disabled={deleting}
-                            onClick={() => void unpublish()}
-                            className="text-sm font-semibold text-gray-900 underline underline-offset-2 disabled:opacity-50"
-                        >
-                            {text.unpublishInstead}
-                        </button>
-                    )}
-                </ConfirmDialog>
+                <Danger>
+                    <ConfirmDialog
+                        title={text.deleteTitle}
+                        message={text.deleteConfirm}
+                        confirmLabel={text.deleteButton}
+                        strings={dialogStrings}
+                        busy={deleting}
+                        onConfirm={() => void remove()}
+                        onClose={() => setConfirmingDelete(false)}
+                    >
+                        {saved.published && (
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={() => void unpublish()}
+                                className="text-sm font-semibold text-gray-900 underline underline-offset-2 disabled:opacity-50"
+                            >
+                                {text.unpublishInstead}
+                            </button>
+                        )}
+                    </ConfirmDialog>
+                </Danger>
             )}
         </div>
     );

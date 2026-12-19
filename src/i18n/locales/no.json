@@ -284,7 +284,9 @@
       "cardCount": "{n} totalt",
       "unsavedTitle": "Lukke uten å lagre?",
       "unsavedConfirm": "Du har endringer som ikke er lagret. Vil du lukke likevel?",
-      "closeWithoutSaving": "Lukk uten å lagre"
+      "closeWithoutSaving": "Lukk uten å lagre",
+      "deleteTitle": "Slette artikkelen?",
+      "deleteButton": "Slett"
     },
     "components": "Komponenter",
     "content": "Forside",

@@ -73,6 +73,12 @@ describe('the admin articles page', () => {
         expect(within(live).queryByText(dict.admin.draftTag)).not.toBeInTheDocument();
     });
 
+    it('leaves the heading to the admin shell', async () => {
+        render(withLocale(<AdminArticlesPage />));
+        await screen.findByText('Treg PC');
+        expect(screen.queryByRole('heading', { name: dict.admin.articles })).not.toBeInTheDocument();
+    });
+
     it('opens an article for editing', async () => {
         articles.getForEdit.mockResolvedValue(full);
         render(withLocale(<AdminArticlesPage />));

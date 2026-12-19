@@ -143,8 +143,8 @@ describe('ArticleForm', () => {
             fireEvent.click(screen.getByRole('button', { name: text.translateFrom }));
 
             act(() => progress(1, 3));
-            expect(screen.getByText('1 av 3')).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: text.cancel })).toBeInTheDocument();
+            expect(screen.getByText('1 av 3')).toHaveClass('text-sm', 'text-gray-700');
+            expect(screen.getByRole('button', { name: text.cancel })).toHaveClass('border');
 
             await act(async () => finish({ result: { locale: 'en', title: 'Slow PC', summary: 'Hva du gjør', sections: [] }, failed: 2 }));
             expect(screen.getByRole('status')).toHaveTextContent(text.translatedPartly.replace('{n}', '2'));
@@ -204,7 +204,8 @@ describe('ArticleForm', () => {
             fireEvent.click(saveButton());
 
             expect(await screen.findByText(text.coverRequired)).toBeInTheDocument();
-            expect(screen.getByText(text.errorsFound)).toBeInTheDocument();
+            expect(screen.getByText(text.errorsFound).closest('.sticky')).not.toBeNull();
+            expect(toastSpies.error).not.toHaveBeenCalled();
             expect(service.update).not.toHaveBeenCalled();
         });
 
@@ -287,7 +288,9 @@ describe('ArticleForm', () => {
 
             fireEvent.click(screen.getByRole('button', { name: text.delete }));
             const dialog = await screen.findByRole('dialog');
+            expect(within(dialog).getByRole('heading', { name: text.deleteTitle })).toBeInTheDocument();
             expect(dialog).toHaveTextContent(text.deleteConfirm);
+            expect(within(dialog).getByRole('button', { name: text.deleteButton }).closest('[data-tone="danger"]')).not.toBeNull();
             expect(service.remove).not.toHaveBeenCalled();
 
             fireEvent.click(within(dialog).getByRole('button', { name: text.unpublishInstead }));
@@ -305,7 +308,7 @@ describe('ArticleForm', () => {
             const dialog = await screen.findByRole('dialog');
             expect(within(dialog).queryByRole('button', { name: text.unpublishInstead })).not.toBeInTheDocument();
 
-            fireEvent.click(within(dialog).getByRole('button', { name: text.delete }));
+            fireEvent.click(within(dialog).getByRole('button', { name: text.deleteButton }));
             await waitFor(() => expect(service.remove).toHaveBeenCalledWith(7));
             expect(onDeleted).toHaveBeenCalled();
         });
@@ -354,7 +357,9 @@ describe('ArticleForm', () => {
             fireEvent.click(screen.getByRole('button', { name: text.close }));
 
             const dialog = await screen.findByRole('dialog');
+            expect(within(dialog).getByRole('heading', { name: text.unsavedTitle })).toBeInTheDocument();
             expect(dialog).toHaveTextContent(text.unsavedConfirm);
+            expect(within(dialog).getByRole('button', { name: text.closeWithoutSaving }).closest('[data-tone="danger"]')).not.toBeNull();
             expect(onClose).not.toHaveBeenCalled();
             fireEvent.click(within(dialog).getByRole('button', { name: text.closeWithoutSaving }));
             expect(onClose).toHaveBeenCalled();
