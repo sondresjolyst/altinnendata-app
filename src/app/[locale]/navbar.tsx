@@ -26,6 +26,7 @@ export default function Navbar() {
 
     const links = [
         { href: href('/builds'), label: dict.nav.builds },
+        { href: href('/articles'), label: dict.nav.articles },
         { href: href('/contact'), label: dict.nav.contact },
         ...(isAdmin ? [{ href: href('/admin'), label: dict.nav.admin }] : []),
     ];

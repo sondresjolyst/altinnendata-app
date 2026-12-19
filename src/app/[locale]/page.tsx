@@ -20,7 +20,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
     const imageDimensions = await fetchImageDimensions(
         sections.filter(section => section.type === 'image').map(section => section.imageId),
         [REVALIDATE_TARGETS.home],
-    );
+    ) ?? {};
 
     return (
         <div>

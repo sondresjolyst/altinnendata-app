@@ -11,6 +11,7 @@ const service = vi.hoisted(() => ({ list: vi.fn(), count: vi.fn() }));
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 vi.mock('next/navigation', async () => (await import('@sjolystinnovation/app-kit/testing')).nextNavigationMock());
 vi.mock('@/services/enquiryService', () => ({ default: service }));
+vi.mock('@/services/adminService', () => ({ default: { getStats: async () => ({}) } }));
 
 const summary = (overrides: Partial<EnquirySummary>): EnquirySummary => ({
     id: 1,

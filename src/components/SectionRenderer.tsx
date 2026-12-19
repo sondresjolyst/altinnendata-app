@@ -3,7 +3,6 @@ import { ContentImage } from '@sjolystinnovation/app-kit/ui';
 import {
     SectionRenderer as BaseSectionRenderer,
     createContactRenderer,
-    createTextRenderer,
     type SectionRenderFn,
     type SectionRenderers,
 } from '@sjolystinnovation/app-kit/sections';
@@ -12,6 +11,7 @@ import type { HeroSection, Section } from '@/types/content';
 import FeaturedBuilds from './FeaturedBuilds';
 import ContactForm from './ContactForm';
 import StatsBand from './StatsBand';
+import { textRenderer as text } from './sectionText';
 import { localeHref, type Locale } from '@/i18n/config';
 
 // The hero needs a definite width. Without it, the minimum height widens it through the aspect ratio past the viewport.
@@ -48,8 +48,6 @@ const hero: SectionRenderFn<HeroSection> = (section, { href, Link }) => (
         </div>
     </section>
 );
-
-const text = createTextRenderer({ bodyClassName: 'space-y-4 text-sm text-gray-700' });
 
 const contact = createContactRenderer({
     className: 'scroll-mt-20 bg-gray-50 border-t border-gray-200',

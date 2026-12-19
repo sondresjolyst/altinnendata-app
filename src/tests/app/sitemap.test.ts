@@ -79,6 +79,45 @@ describe('sitemap', () => {
         expect(entries.find(e => e.url === `${COMPANY.url}/no/contact`)?.lastModified).toBeUndefined();
     });
 
+    it('lists the articles index where an article is published, dated from the newest one', async () => {
+        mockApi({
+            '/builds?locale=': [],
+            '/articles?locale=no': [build('a', '2026-01-01T00:00:00Z'), build('b', '2026-05-01T00:00:00Z')],
+            '/articles?locale=en': [],
+        });
+        const entries = await sitemap();
+
+        expect(entries.find(e => e.url === `${COMPANY.url}/no/articles`)?.lastModified)
+            .toEqual(new Date('2026-05-01T00:00:00Z'));
+        // No English article is published, so there is no English list to claim.
+        expect(urls(entries)).not.toContain(`${COMPANY.url}/en/articles`);
+    });
+
+    it('lists no articles index when no article is published', async () => {
+        mockApi({ '/builds?locale=': [], '/articles?locale=': [] });
+        const listed = urls(await sitemap());
+
+        expect(listed.filter(url => url.includes('/articles'))).toEqual([]);
+    });
+
+    it('claims an article only in the locales it is written in, dated from its own update', async () => {
+        mockApi({
+            '/builds?locale=': [],
+            '/articles?locale=no': [build('felles', '2026-01-01T00:00:00Z'), build('bare-norsk', '2026-02-01T00:00:00Z')],
+            '/articles?locale=en': [build('felles', '2026-03-01T00:00:00Z')],
+        });
+        const entries = await sitemap();
+        const listed = urls(entries);
+
+        expect(entries.find(e => e.url === `${COMPANY.url}/no/articles/bare-norsk`)?.lastModified)
+            .toEqual(new Date('2026-02-01T00:00:00Z'));
+        expect(listed).not.toContain(`${COMPANY.url}/en/articles/bare-norsk`);
+        expect(entries.find(e => e.url === `${COMPANY.url}/no/articles/felles`)?.lastModified)
+            .toEqual(new Date('2026-01-01T00:00:00Z'));
+        expect(entries.find(e => e.url === `${COMPANY.url}/en/articles/felles`)?.lastModified)
+            .toEqual(new Date('2026-03-01T00:00:00Z'));
+    });
+
     it('fails rather than publishing a sitemap with no builds in it', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 

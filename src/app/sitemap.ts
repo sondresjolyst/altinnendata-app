@@ -2,6 +2,7 @@ import { MetadataRoute } from 'next';
 import { publicGet, publicGetWithMeta } from '@/lib/publicApi';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
 import { BuildSummary } from '@/services/buildService';
+import type { ArticleSummary } from '@/services/articleService';
 import { Section } from '@/types/content';
 import { LegalPage } from '@/services/legalService';
 import { LOCALES, type Locale } from '@/i18n/config';
@@ -10,9 +11,31 @@ import { localeEntries, site } from '@/lib/seo/site';
 
 export const revalidate = 3600;
 
+type Listed = { slug: string; updatedAt: string };
+type ByLocale<T> = Partial<Record<Locale, T[]>>;
+
+/** When the newest item in a locale changed, to date the index page that lists them. */
+const newest = (lists: ByLocale<Listed>) => (locale: Locale) =>
+    latest((lists[locale] ?? []).map(item => parseTimestamp(item.updatedAt)));
+
+/** One entry per item and locale, so the sitemap only claims translations that exist. */
+function itemEntries(base: string, lists: ByLocale<Listed>): MetadataRoute.Sitemap {
+    const find = (locale: Locale, slug: string) => (lists[locale] ?? []).find(item => item.slug === slug);
+    const slugs = [...new Set(LOCALES.flatMap(locale => (lists[locale] ?? []).map(item => item.slug)))];
+
+    return slugs.flatMap(slug => localeEntries(`${base}/${slug}`, {
+        locales: LOCALES.filter(locale => find(locale, slug) != null),
+        lastModified: locale => parseTimestamp(find(locale, slug)?.updatedAt),
+    }));
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const builds = await site.forEachLocale(locale =>
         publicGet<BuildSummary[]>(`/builds?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] })
+            .then(list => list ?? []));
+
+    const articles = await site.forEachLocale(locale =>
+        publicGet<ArticleSummary[]>(`/articles?locale=${locale}`, { tags: [REVALIDATE_TARGETS.articles] })
             .then(list => list ?? []));
 
     const legal = await site.legalEntries({
@@ -25,24 +48,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         publicGetWithMeta<Section[]>(`/content/home?locale=${locale}`, { tags: [REVALIDATE_TARGETS.home] })
             .then(response => response?.lastModified ?? undefined));
 
-    const buildsUpdatedAt = (locale: Locale) =>
-        latest((builds[locale] ?? []).map(build => parseTimestamp(build.updatedAt)));
-
-    /** Locales a slug is published in, so the sitemap only claims translations that exist. */
-    const localesWithSlug = (slug: string) =>
-        LOCALES.filter(locale => (builds[locale] ?? []).some(build => build.slug === slug));
-
-    const slugs = [...new Set(LOCALES.flatMap(locale => (builds[locale] ?? []).map(build => build.slug)))];
-
     return [
         ...localeEntries('', { lastModified: locale => home[locale] }),
-        ...localeEntries('/builds', { lastModified: buildsUpdatedAt }),
+        ...localeEntries('/builds', { lastModified: newest(builds) }),
+        // Only the languages with a published article, so no empty list is offered to search engines.
+        ...localeEntries('/articles', {
+            locales: LOCALES.filter(locale => (articles[locale] ?? []).length > 0),
+            lastModified: newest(articles),
+        }),
         ...localeEntries('/contact'),
         ...legal,
-        ...slugs.flatMap(slug => localeEntries(`/builds/${slug}`, {
-            locales: localesWithSlug(slug),
-            lastModified: locale =>
-                parseTimestamp((builds[locale] ?? []).find(build => build.slug === slug)?.updatedAt),
-        })),
+        ...itemEntries('/builds', builds),
+        ...itemEntries('/articles', articles),
     ];
 }

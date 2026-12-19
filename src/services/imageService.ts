@@ -16,8 +16,11 @@ interface ImageDimensionsResponse {
 /** Intrinsic dimensions by image id, for reserving an image's space before it loads. */
 export type ImageDimensionsMap = Record<string, { width: number; height: number }>;
 
-/** Dimensions for a set of images, in one request. An id the API cannot measure is absent. */
-export async function fetchImageDimensions(ids: readonly (string | null)[], tags?: string[]): Promise<ImageDimensionsMap> {
+/**
+ * Dimensions for a set of images, in one request. An id the API cannot measure is absent. Null
+ * means the request failed, so nothing is known about any of the images.
+ */
+export async function fetchImageDimensions(ids: readonly (string | null)[], tags?: string[]): Promise<ImageDimensionsMap | null> {
     const wanted = [...new Set(ids.filter((id): id is string => id != null))];
     if (wanted.length === 0) return {};
 
@@ -25,7 +28,8 @@ export async function fetchImageDimensions(ids: readonly (string | null)[], tags
         `/content-images/dimensions?ids=${wanted.map(encodeURIComponent).join(',')}`,
         { tags },
     );
-    return Object.fromEntries((measured ?? []).map(({ id, width, height }) => [id, { width, height }]));
+    if (measured == null) return null;
+    return Object.fromEntries(measured.map(({ id, width, height }) => [id, { width, height }]));
 }
 
 const ImageService = {

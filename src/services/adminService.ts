@@ -15,6 +15,8 @@ export interface AdminStats {
     soldWithoutDate?: number;
     catalogParts: number;
     contentImages: number;
+    /** Optional: an API older than the articles sends none. */
+    articles?: number;
     storageUsedBytes: number;
     diskTotalBytes: number;
     diskFreeBytes: number;

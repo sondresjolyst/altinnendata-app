@@ -88,10 +88,13 @@ export default function SectionsEditor({
     sections,
     onChange,
     types,
+    editors: overrides,
 }: {
     sections: Section[];
     onChange: (sections: Section[]) => void;
     types?: SectionType[];
+    /** Editors that replace this app's own for the same type, such as the article editor's. */
+    editors?: SectionEditors<Section>;
 }) {
     const { locale, dict } = useDictionary();
     return (
@@ -100,7 +103,7 @@ export default function SectionsEditor({
             onChange={onChange}
             types={types}
             createSection={createSection}
-            editors={editors}
+            editors={overrides ? { ...editors, ...overrides } : editors}
             images={sectionImages}
             strings={sectionsEditorStrings(locale)}
             // The feed lists this app's computers.

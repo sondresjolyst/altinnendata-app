@@ -122,6 +122,19 @@ describe('SectionRenderer', () => {
         expect(img).toHaveAttribute('height', '600');
     });
 
+    // The article column must not leak onto the front page. These pin the front page layout.
+    it('keeps the front page text and image layouts as they are', () => {
+        const textSection: Section = { ...base, type: 'text', heading: 'Om oss', body: 'Brødtekst' };
+        const { container: textView } = render(<SectionRenderer section={textSection} locale="no" />);
+        expect(textView.innerHTML).toMatchSnapshot();
+
+        for (const layout of ['standard', 'left', 'right', 'full', 'overlay', 'overlayFull'] as const) {
+            const imageSection: Section = { ...base, id: layout, type: 'image', imageId: 'img', alt: layout, caption: 'Bildetekst', layout, text: 'Tekst' };
+            const { container } = render(<SectionRenderer section={imageSection} locale="no" imageDimensions={{ img: { width: 800, height: 600 } }} />);
+            expect(container.innerHTML).toMatchSnapshot(layout);
+        }
+    });
+
     it('renders nothing for a hidden section', () => {
         const section: Section = { ...base, visible: false, type: 'text', heading: 'Hidden', body: '' };
         const { container } = render(<SectionRenderer section={section} locale="no" />);
