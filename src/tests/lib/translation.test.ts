@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { translateFields, TranslationUnavailableError } from '@/lib/translation';
+import { translateFields, translateTexts, TranslationUnavailableError } from '@/lib/translation';
 
 const original = { ...process.env };
 
@@ -163,5 +163,102 @@ describe('translateFields', () => {
 
         await expect(translateFields({ title: 'Gaming-PC', summary: null, description: null }, 'no', 'en'))
             .rejects.toThrow(/different number of lines/);
+    });
+});
+
+/** A fake LibreTranslate that upper-cases every line it is sent. */
+const upperCase = () =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        const { q } = JSON.parse(String(init?.body)) as { q: string[] };
+        return new Response(JSON.stringify({ translatedText: q.map(line => line.toUpperCase()) }), {
+            headers: { 'content-type': 'application/json' },
+        });
+    });
+
+const sentLines = (mock: ReturnType<typeof upperCase>) =>
+    mock.mock.calls.flatMap(call => (JSON.parse(String(call[1]?.body)) as { q: string[] }).q);
+
+describe('translateTexts', () => {
+    it('keeps markdown structure', async () => {
+        upperCase();
+
+        const [result] = await translateTexts(
+            ['## Tittel\n- punkt [lenke](https://a.no/x) og `kode`\n**fet** tekst\n```\nkode blokk\n```'],
+            'no',
+            'en',
+        );
+
+        expect(result).toBe('## TITTEL\n- PUNKT [LENKE](https://a.no/x) OG `kode`\n**FET** TEKST\n```\nkode blokk\n```');
+    });
+
+    it('keeps relative link and image targets and sends only the words around them', async () => {
+        const fetchMock = upperCase();
+
+        const [result] = await translateTexts(
+            ['Se [siden](/artikler/side "tittel") og ![bildet](bilde.png).'],
+            'no',
+            'en',
+        );
+
+        expect(result).toBe('SE [SIDEN](/artikler/side "tittel") OG ![BILDET](bilde.png).');
+        expect(sentLines(fetchMock)).toEqual(['Se', 'siden', 'og', 'bildet']);
+    });
+
+    it('keeps autolinks, bare urls and inline code out of the request', async () => {
+        const fetchMock = upperCase();
+
+        const [result] = await translateTexts(
+            ['Les <https://a.no/om> eller https://b.no/side nå, kjør ``npm ci`` først'],
+            'no',
+            'en',
+        );
+
+        expect(result).toBe('LES <https://a.no/om> ELLER https://b.no/side NÅ, KJØR ``npm ci`` FØRST');
+        expect(sentLines(fetchMock).join(' ')).not.toMatch(/https|npm/);
+    });
+
+    it('sends no line of a fenced block, with backticks or tildes, until the fence closes', async () => {
+        const fetchMock = upperCase();
+
+        const [result] = await translateTexts(
+            ['før\n~~~ts\nconst tekst = 1\n```\nfortsatt kode\n~~~\netter\n````\nåpen blokk'],
+            'no',
+            'en',
+        );
+
+        expect(result).toBe('FØR\n~~~ts\nconst tekst = 1\n```\nfortsatt kode\n~~~\nETTER\n````\nåpen blokk');
+        expect(sentLines(fetchMock)).toEqual(['før', 'etter']);
+    });
+
+    it('keeps the whitespace around a run the engine trims', async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+            const { q } = JSON.parse(String(init?.body)) as { q: string[] };
+            return new Response(JSON.stringify({ translatedText: q.map(line => line.trim().toUpperCase()) }), {
+                headers: { 'content-type': 'application/json' },
+            });
+        });
+
+        const [result] = await translateTexts(['litt *fet*  og ~~borte~~ tekst'], 'no', 'en');
+
+        expect(result).toBe('LITT *FET*  OG ~~BORTE~~ TEKST');
+    });
+
+    it('leaves underscores inside a word alone', async () => {
+        const fetchMock = upperCase();
+
+        const [result] = await translateTexts(['filen min_fil og __viktig__'], 'no', 'en');
+
+        expect(result).toBe('FILEN MIN_FIL OG __VIKTIG__');
+        expect(sentLines(fetchMock)).toEqual(['filen min_fil og', 'viktig']);
+    });
+
+    it('batches the lines of all the texts together and keeps empty texts', async () => {
+        const fetchMock = upperCase();
+        const long = Array.from({ length: 25 }, (_, n) => `linje ${n}`).join('\n');
+
+        const result = await translateTexts(['', 'en', long], 'no', 'en');
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(result).toEqual(['', 'EN', long.toUpperCase()]);
     });
 });

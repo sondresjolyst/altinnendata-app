@@ -65,46 +65,101 @@ async function translateInBatches(lines: string[], from: Locale, to: Locale): Pr
     return translated;
 }
 
+/** Opens or closes a fenced code block. A block closes on a fence of the same character, at least as long. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+// The parts of a line that must reach the reader exactly as written: inline code, autolinks, the
+// `](target)` of a link or image and the `[` that opens it, bare urls and emphasis markers. An
+// underscore inside a word is not emphasis, so it stays with the word.
+const FIXED = new RegExp(
+    [
+        String.raw`(?<tick>\x60+)[\s\S]*?\k<tick>`,
+        String.raw`<https?:\/\/[^>\s]*>`,
+        String.raw`\]\([^)]*\)`,
+        String.raw`!?\[(?=[^\]]*\]\()`,
+        String.raw`https?:\/\/[^\s<>()\[\]\x60]+`,
+        String.raw`\*+|~~|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])`,
+    ].join('|'),
+    'gu',
+);
+
+/** A run of words to send, and the slot of its line it goes back into, with the symbols and spaces around it. */
+interface Run {
+    parts: string[];
+    part: number;
+    prefix: string;
+    text: string;
+    suffix: string;
+}
+
+/** Splits a line into its marker, the fixed parts and the runs between them, and collects the runs with words. */
+function splitLine(line: string, runs: Run[]): string[] {
+    const marker = line.match(MARKER)?.[0] ?? '';
+    const rest = line.slice(marker.length);
+    const parts = [marker];
+
+    const addRun = (run: string) => {
+        if (HAS_WORDS.test(run)) {
+            const prefix = run.match(LEADING_SYMBOLS)?.[0] ?? '';
+            const suffix = run.match(TRAILING_SYMBOLS)?.[0] ?? '';
+            runs.push({ parts, part: parts.length, prefix, text: run.slice(prefix.length, run.length - suffix.length), suffix });
+        }
+        parts.push(run);
+    };
+
+    let end = 0;
+    for (const fixed of rest.matchAll(FIXED)) {
+        addRun(rest.slice(end, fixed.index));
+        parts.push(fixed[0]);
+        end = fixed.index + fixed[0].length;
+    }
+    addRun(rest.slice(end));
+    return parts;
+}
+
 /**
  * Translates a line at a time: fed a whole markdown body, LibreTranslate reflows it as prose
- * and the list items and paragraph breaks are gone. Blank lines are left as they are, and the
- * lines of all the fields go in batches of {@link BATCH_SIZE}.
+ * and the list items and paragraph breaks are gone. Blank lines and fenced code blocks are left
+ * as they are, only the words between the fixed parts of a line are sent, and the runs of all
+ * the texts go in batches of {@link BATCH_SIZE}.
  */
+export async function translateTexts(texts: string[], from: Locale, to: Locale): Promise<string[]> {
+    const runs: Run[] = [];
+    const split = texts.map(text => {
+        let fence: string | null = null;
+        return text.split('\n').map(line => {
+            if (fence != null) {
+                const closing = line.match(CLOSING_FENCE)?.[1];
+                if (closing && closing[0] === fence[0] && closing.length >= fence.length) fence = null;
+                return [line];
+            }
+            fence = line.match(FENCE)?.[1] ?? null;
+            if (fence != null || !HAS_WORDS.test(line)) return [line];
+            return splitLine(line, runs);
+        });
+    });
+
+    if (runs.length > 0) {
+        const translated = await translateInBatches(runs.map(run => run.text), from, to);
+        runs.forEach(({ parts, part, prefix, suffix }, n) => {
+            parts[part] = prefix + translated[n] + suffix;
+        });
+    }
+
+    return split.map(lines => lines.map(parts => parts.join('')).join('\n'));
+}
+
+/** Translates the filled fields with {@link translateTexts} and leaves the empty ones as they were. */
 export async function translateFields(
     fields: TranslatableFields,
     from: Locale,
     to: Locale,
 ): Promise<TranslatableFields> {
-    const split = FIELDS.map(field => (fields[field] ?? '').split('\n'));
-
-    const filled: Array<{ field: number; index: number; prefix: string; text: string; suffix: string }> = [];
-    split.forEach((lines, field) =>
-        lines.forEach((line, index) => {
-            if (!HAS_WORDS.test(line)) return;
-            const marker = line.match(MARKER)?.[0] ?? '';
-            const rest = line.slice(marker.length);
-            const prefix = rest.match(LEADING_SYMBOLS)?.[0] ?? '';
-            const suffix = rest.match(TRAILING_SYMBOLS)?.[0] ?? '';
-            filled.push({
-                field,
-                index,
-                prefix: marker + prefix,
-                text: rest.slice(prefix.length, rest.length - suffix.length),
-                suffix,
-            });
-        }),
-    );
-
-    if (filled.length > 0) {
-        const translated = await translateInBatches(filled.map(line => line.text), from, to);
-        filled.forEach(({ field, index, prefix, suffix }, n) => {
-            split[field][index] = prefix + translated[n] + suffix;
-        });
-    }
-
+    const [title, summary, description] = await translateTexts(FIELDS.map(field => fields[field] ?? ''), from, to);
     return {
-        title: fields.title == null ? null : split[0].join('\n'),
-        summary: fields.summary == null ? null : split[1].join('\n'),
-        description: fields.description == null ? null : split[2].join('\n'),
+        title: fields.title == null ? null : title,
+        summary: fields.summary == null ? null : summary,
+        description: fields.description == null ? null : description,
     };
 }
