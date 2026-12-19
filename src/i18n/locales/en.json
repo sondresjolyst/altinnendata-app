@@ -303,6 +303,23 @@
       "imagesChanged": "An image was deleted while the article was saved. Choose the images again.",
       "deleteFailed": "Could not delete the article"
     },
+    "ai": {
+      "title": "AI connection",
+      "address": "Address",
+      "copy": "Copy the address",
+      "step1": "Open claude.ai and go to “Settings” > “Connectors”.",
+      "step2": "Select “Add custom connector”, then paste the address above.",
+      "step3": "Sign in with your admin account, then select “Allow”.",
+      "connections": "Connected apps",
+      "empty": "No apps are connected.",
+      "connected": "Connected {date}",
+      "lastUsed": "Last used {date}",
+      "neverUsed": "Never used",
+      "revoke": "Remove access",
+      "revokeConfirm": "Remove access for {app}? {app} will no longer be able to read or change the content.",
+      "loadFailed": "Could not load the connections",
+      "removeFailed": "Could not remove the access. Try again."
+    },
     "faq": {
       "title": "Questions and answers",
       "card": "Answers to what customers ask most.",

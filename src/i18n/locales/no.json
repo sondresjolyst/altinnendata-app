@@ -303,6 +303,23 @@
       "imagesChanged": "Et bilde ble slettet mens artikkelen ble lagret. Velg bildene på nytt.",
       "deleteFailed": "Kunne ikke slette artikkelen"
     },
+    "ai": {
+      "title": "AI-tilkobling",
+      "address": "Adresse",
+      "copy": "Kopier adressen",
+      "step1": "Åpne claude.ai, og gå til «Settings» og så «Connectors».",
+      "step2": "Trykk på «Add custom connector», og lim inn adressen over.",
+      "step3": "Logg inn med admin-kontoen din, og trykk på «Gi tilgang».",
+      "connections": "Tilkoblede apper",
+      "empty": "Ingen apper er koblet til.",
+      "connected": "Koblet til {date}",
+      "lastUsed": "Sist brukt {date}",
+      "neverUsed": "Aldri brukt",
+      "revoke": "Fjern tilgang",
+      "revokeConfirm": "Vil du fjerne tilgangen for {app}? {app} kan da ikke lenger lese eller endre innholdet.",
+      "loadFailed": "Kunne ikke laste tilkoblingene",
+      "removeFailed": "Kunne ikke fjerne tilgangen. Prøv igjen."
+    },
     "faq": {
       "title": "Spørsmål og svar",
       "card": "Svar på det kundene spør oftest om.",
