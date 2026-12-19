@@ -115,3 +115,65 @@ describe('build page buy button', () => {
         expect(screen.queryByText('Tilstand:')).not.toBeInTheDocument();
     });
 });
+
+describe('build page FAQ link', () => {
+    const nestenNy = { id: 1, anchor: 'nesten-ny', question: 'Q', answer: 'A' };
+
+    /** Answers the FAQ by locale and anything else, such as the shop config, with null. */
+    const mockFaq = (faq: unknown[] | Error | null) =>
+        vi.mocked(publicGetOptional).mockImplementation(async (path: string) => {
+            if (!path.startsWith('/faq?')) return null;
+            if (faq instanceof Error) throw faq;
+            return faq;
+        });
+
+    const renderTitled = async (title: string, locale = 'no') => {
+        vi.mocked(publicGet).mockResolvedValue({ ...build([]), title });
+        render(await BuildPage({ params: Promise.resolve({ locale, slug: 'gaming-pc' }) }));
+    };
+
+    it.each(['Nesten Ny Gaming PC', 'Gaming PC (nesten ny)', 'NestenNy RTX 3070', 'Nesten-Ny Gaming PC'])('links %s to the FAQ answer', async title => {
+        mockFaq([nestenNy]);
+        await renderTitled(title);
+
+        expect(screen.getByRole('link', { name: 'Hva betyr «Nesten Ny»?' })).toHaveAttribute('href', '/no/faq#nesten-ny');
+        expect(publicGetOptional).toHaveBeenCalledWith('/faq?locale=no', { tags: ['faq'] });
+    });
+
+    it('links in English on the English page', async () => {
+        mockFaq([nestenNy]);
+        await renderTitled('Nesten Ny Gaming PC', 'en');
+
+        expect(screen.getByRole('link', { name: 'What does "Nesten Ny" mean?' })).toHaveAttribute('href', '/en/faq#nesten-ny');
+        expect(publicGetOptional).toHaveBeenCalledWith('/faq?locale=en', { tags: ['faq'] });
+    });
+
+    it.each(['Gaming PC', 'Ny Gaming PC', 'Nesten helt ny PC'])('shows no link for %s', async title => {
+        mockFaq([nestenNy]);
+        await renderTitled(title);
+
+        expect(screen.queryByRole('link', { name: /Nesten Ny/ })).not.toBeInTheDocument();
+    });
+
+    it('shows no link when the FAQ has no published nesten-ny item in that language', async () => {
+        mockFaq([{ ...nestenNy, anchor: 'garanti' }]);
+        await renderTitled('Nesten Ny Gaming PC');
+
+        expect(screen.queryByRole('link', { name: /Nesten Ny/ })).not.toBeInTheDocument();
+    });
+
+    it('shows no link and still renders the page when the FAQ cannot be fetched', async () => {
+        mockFaq(new Error('offline'));
+        await renderTitled('Nesten Ny Gaming PC');
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Nesten Ny Gaming PC' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Nesten Ny/ })).not.toBeInTheDocument();
+    });
+
+    it('shows no link when the FAQ request answers with nothing', async () => {
+        mockFaq(null);
+        await renderTitled('Nesten Ny Gaming PC');
+
+        expect(screen.queryByRole('link', { name: /Nesten Ny/ })).not.toBeInTheDocument();
+    });
+});

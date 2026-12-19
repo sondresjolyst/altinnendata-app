@@ -118,6 +118,25 @@ describe('sitemap', () => {
             .toEqual(new Date('2026-03-01T00:00:00Z'));
     });
 
+    it('lists the FAQ page in the languages that have questions', async () => {
+        mockApi({
+            '/builds?locale=': [],
+            '/faq?locale=no': [{ id: 1, anchor: 'nesten-ny', question: 'Q', answer: 'A' }],
+            '/faq?locale=en': [],
+        });
+        const listed = urls(await sitemap());
+
+        expect(listed).toContain(`${COMPANY.url}/no/faq`);
+        expect(listed).not.toContain(`${COMPANY.url}/en/faq`);
+    });
+
+    it('lists no FAQ page when there are no questions', async () => {
+        mockApi({ '/builds?locale=': [], '/faq?locale=': [] });
+        const listed = urls(await sitemap());
+
+        expect(listed.filter(url => url.includes('/faq'))).toEqual([]);
+    });
+
     it('fails rather than publishing a sitemap with no builds in it', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 

@@ -17,6 +17,8 @@ export interface AdminStats {
     contentImages: number;
     /** Optional: an API older than the articles sends none. */
     articles?: number;
+    /** Optional: an API older than the FAQ sends none. */
+    faq?: number;
     storageUsedBytes: number;
     diskTotalBytes: number;
     diskFreeBytes: number;
