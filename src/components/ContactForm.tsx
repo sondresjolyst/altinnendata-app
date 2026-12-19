@@ -77,8 +77,8 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
                     </div>
                 )}
                 <div className="grid sm:grid-cols-2 gap-4">
-                    <TextInput label={dict.contact.name} name="name" autoComplete="name" value={form.name} onChange={update('name')} error={errors.name} required />
-                    <TextInput label={dict.contact.email} name="email" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} required />
+                    <TextInput label={dict.contact.name} name="name" autoComplete="name" value={form.name} onChange={update('name')} error={errors.name} placeholder={dict.contact.namePlaceholder} required />
+                    <TextInput label={dict.contact.email} name="email" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} placeholder={dict.contact.emailPlaceholder} required />
                     <TextInput label={dict.contact.phone} name="phone" type="tel" autoComplete="tel" value={form.phone ?? ''} onChange={update('phone')} error={errors.phone} />
                     {!build && (
                         <>
@@ -128,6 +128,7 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
                         aria-invalid={errors.message ? true : undefined}
                         aria-describedby={errors.message ? 'message-error' : undefined}
                         value={form.message}
+                        placeholder={dict.contact.messagePlaceholder}
                         onChange={update('message')}
                         className={`w-full rounded-lg border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary ${errors.message ? 'border-red-400' : 'border-gray-300'}`}
                     />
