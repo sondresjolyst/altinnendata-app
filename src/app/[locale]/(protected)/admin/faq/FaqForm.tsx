@@ -11,6 +11,7 @@ import FaqService, { anchorFrom, ANCHOR_PATTERN, NESTEN_NY_ANCHOR, RESERVED_ANCH
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import VersionHistory from '@/components/admin/VersionHistory';
+import Danger from '@/components/admin/Danger';
 
 const LIMITS = { anchor: 80, question: 200, answer: 4000 } as const;
 
@@ -37,15 +38,6 @@ function valuesOf(item: FaqItemAdmin | null): FormValues {
         anchor: item?.anchor ?? '',
         published: item?.isPublished ?? false,
     };
-}
-
-/** Gives the confirm button of a ConfirmDialog inside it the danger colour, as the article form does. */
-function Danger({ children }: { children: React.ReactNode }) {
-    return (
-        <div data-tone="danger" className="contents [--color-button-primary-bg:var(--color-red-600)] [--color-button-primary-text:var(--color-white)]">
-            {children}
-        </div>
-    );
 }
 
 // Translations[1].Question, as the API names the field of a language in the order it was sent.

@@ -22,6 +22,7 @@ import ArticlePreview from './ArticlePreview';
 import { articleEditors, BlockErrorsContext, MAX_BLOCKS, type BlockErrors } from './ArticleSectionEditors';
 import { useFormErrors, type FormErrors } from './articleErrors';
 import VersionHistory from '@/components/admin/VersionHistory';
+import Danger from '@/components/admin/Danger';
 
 const LIMITS = { title: 200, summary: 300, slug: 160 } as const;
 
@@ -39,18 +40,6 @@ interface Draft {
 const emptyDraft = (): Draft => ({ title: '', summary: '', sections: [] });
 
 const hasContent = (draft: Draft) => draft.title.trim() !== '' || draft.summary.trim() !== '' || draft.sections.length > 0;
-
-/**
- * Gives the confirm button of a ConfirmDialog inside it the danger colour, through the button tokens
- * app-kit lets a scope override. The wrapper adds no box of its own.
- */
-function Danger({ children }: { children: React.ReactNode }) {
-    return (
-        <div data-tone="danger" className="contents [--color-button-primary-bg:var(--color-red-600)] [--color-button-primary-text:var(--color-white)]">
-            {children}
-        </div>
-    );
-}
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 

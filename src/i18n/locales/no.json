@@ -330,7 +330,6 @@
       "sourceAdmin": "Admin",
       "preview": "Forhåndsvis",
       "hidePreview": "Skjul forhåndsvisning",
-      "version": "Versjon {n}",
       "empty": "Ingen tidligere versjoner ennå.",
       "loadFailed": "Kunne ikke laste versjonene. Last siden på nytt.",
       "previewFailed": "Kunne ikke vise versjonen. Prøv igjen.",

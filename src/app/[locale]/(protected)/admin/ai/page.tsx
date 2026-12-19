@@ -7,15 +7,7 @@ import { ConfirmDialog, fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import McpService, { mcpUrl, type McpConnection } from '@/services/mcpService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDate } from '@/lib/format';
-
-/** Gives the confirm button of a ConfirmDialog inside it the danger colour, as the FAQ form does. */
-function Danger({ children }: { children: React.ReactNode }) {
-    return (
-        <div data-tone="danger" className="contents [--color-button-primary-bg:var(--color-red-600)] [--color-button-primary-text:var(--color-white)]">
-            {children}
-        </div>
-    );
-}
+import Danger from '@/components/admin/Danger';
 
 export default function AdminAiPage() {
     const { locale, dict } = useDictionary();

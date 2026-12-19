@@ -126,20 +126,66 @@ describe('the admin FAQ page', () => {
     });
 });
 
+const versionService = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), restore: vi.fn() }));
+vi.mock('@/services/versionService', async importOriginal => ({ ...(await importOriginal<object>()), default: versionService }));
+
 describe('the admin FAQ page opened from the recent changes page', () => {
     beforeEach(() => {
         resetTestMocks();
         Object.values(faq).forEach(fn => fn.mockReset());
+        Object.values(versionService).forEach(fn => fn.mockReset());
+        faq.listAll.mockResolvedValue([entry(1, 'Første'), entry(2, 'Andre')]);
     });
 
-    it('opens the edit view of the item named in the address', async () => {
-        window.history.pushState({}, '', '/no/admin/faq?edit=2');
-        faq.listAll.mockResolvedValue([entry(1, 'Første'), entry(2, 'Andre')]);
+    const at = async (search: string, run: () => Promise<void>) => {
+        window.history.pushState({}, '', `/no/admin/faq${search}`);
         try {
-            render(withLocale(<AdminFaqPage />));
-            expect(await screen.findByLabelText(text.question)).toHaveValue('Andre');
+            await run();
         } finally {
             window.history.pushState({}, '', '/');
         }
+    };
+
+    it('opens the edit view of the item named in the address, from one fetch, and clears the parameter', async () => {
+        await at('?edit=2&x=1', async () => {
+            render(withLocale(<AdminFaqPage />));
+            expect(await screen.findByLabelText(text.question)).toHaveValue('Andre');
+            expect(faq.listAll).toHaveBeenCalledTimes(1);
+            expect(window.location.search).toBe('?x=1');
+        });
+    });
+
+    it('shows the load error for an id that does not exist', async () => {
+        await at('?edit=99', async () => {
+            render(withLocale(<AdminFaqPage />));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.loadFailed));
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(window.location.search).toBe('');
+        });
+    });
+
+    it('ignores a value that is not a number', async () => {
+        await at('?edit=abc', async () => {
+            render(withLocale(<AdminFaqPage />));
+            await screen.findByText('Første');
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(toastSpies.error).not.toHaveBeenCalled();
+            expect(window.location.search).toBe('');
+        });
+    });
+
+    it('fetches the list again after a restore', async () => {
+        await at('?edit=2', async () => {
+            versionService.list.mockResolvedValue([{ number: 1, action: 'update', source: 'admin', clientName: null, createdAt: '2026-12-11T10:00:00Z', summary: 'Endring' }]);
+            versionService.restore.mockResolvedValue(entry(2, 'Gjenopprettet'));
+            render(withLocale(<AdminFaqPage />));
+            await screen.findByLabelText(text.question);
+            fireEvent.click(screen.getByRole('button', { name: dict.admin.versions.title }));
+            await screen.findByText('Endring');
+            fireEvent.click(screen.getByRole('button', { name: dict.admin.versions.restore }));
+            fireEvent.click(within(await screen.findByRole('dialog', { name: dict.admin.versions.restore })).getByRole('button', { name: dict.admin.versions.restore }));
+            await waitFor(() => expect(faq.listAll).toHaveBeenCalledTimes(2));
+            expect(await screen.findByLabelText(text.question)).toHaveValue('Gjenopprettet');
+        });
     });
 });

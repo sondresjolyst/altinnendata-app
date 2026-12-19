@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { resetTestMocks } from '@sjolystinnovation/app-kit/testing';
 import AdminArticlesPage from '@/app/[locale]/(protected)/admin/articles/page';
 import AdminOverview from '@/app/[locale]/(protected)/admin/page';
@@ -119,13 +119,26 @@ describe('the admin articles page opened from the recent changes page', () => {
         articles.listAll.mockResolvedValue([]);
     });
 
-    it('opens the edit view of the article named in the address', async () => {
-        window.history.pushState({}, '', '/no/admin/articles?edit=2');
+    it('opens the edit view of the article named in the address and clears the parameter', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=2&x=1');
         articles.getForEdit.mockResolvedValue(full);
         try {
             render(withLocale(<AdminArticlesPage />));
             expect(await screen.findByLabelText(text.title)).toHaveValue('Blå skjerm');
             expect(articles.getForEdit).toHaveBeenCalledWith(2);
+            expect(window.location.search).toBe('?x=1');
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
+    });
+
+    it('ignores a value that is not a number', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=abc');
+        try {
+            render(withLocale(<AdminArticlesPage />));
+            await waitFor(() => expect(articles.listAll).toHaveBeenCalled());
+            expect(articles.getForEdit).not.toHaveBeenCalled();
+            expect(window.location.search).toBe('');
         } finally {
             window.history.pushState({}, '', '/');
         }

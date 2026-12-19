@@ -9,6 +9,7 @@ import type { ArticleAdmin } from '@/services/articleService';
 import type { FaqItemAdmin } from '@/services/faqService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDateTime } from '@/lib/format';
+import Danger from '@/components/admin/Danger';
 import VersionSnapshot from './VersionSnapshot';
 
 /** Who made a version: "Admin", or the name of the connected app. */
@@ -16,15 +17,6 @@ export function useSourceLabel() {
     const { dict } = useDictionary();
     return (entry: Pick<VersionEntry, 'source' | 'clientName'>) =>
         entry.source === 'mcp' && entry.clientName ? entry.clientName : dict.admin.versions.sourceAdmin;
-}
-
-/** Gives the confirm button of a ConfirmDialog inside it the danger colour, as the forms do. */
-function Danger({ children }: { children: React.ReactNode }) {
-    return (
-        <div data-tone="danger" className="contents [--color-button-primary-bg:var(--color-red-600)] [--color-button-primary-text:var(--color-white)]">
-            {children}
-        </div>
-    );
 }
 
 const buttonClass = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50';
@@ -91,19 +83,21 @@ export default function VersionHistory<T extends ArticleAdmin | FaqItemAdmin>({ 
     const restore = async () => {
         if (!restoring) return;
         setBusy(true);
+        let restored: T | undefined;
         try {
-            const item = await VersionService.restore<T>(kind, id, restoring.number);
-            toast.success(text.restored);
-            setPreviewing(null);
-            onRestored(item);
-            // The restore is a version of its own.
-            await load();
+            restored = await VersionService.restore<T>(kind, id, restoring.number);
         } catch {
             toast.error(text.restoreFailed);
         } finally {
             setBusy(false);
             setRestoring(null);
         }
+        if (!restored) return;
+        toast.success(text.restored);
+        setPreviewing(null);
+        onRestored(restored);
+        // The restore is a version of its own.
+        await load();
     };
 
     const dialogStrings = locale === 'no' ? nbConfirmDialogStrings : undefined;
