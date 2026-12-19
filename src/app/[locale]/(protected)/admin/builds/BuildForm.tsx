@@ -21,6 +21,7 @@ import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/conf
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { useFormDraft } from '@sjolystinnovation/app-kit/forms';
 import { sessionConfig } from '@/lib/session';
+import { EMPTY_PART_TEXT, type PartText, type PartTexts, toPartTexts, toPartTranslations } from '@/lib/partText';
 
 const AVAILABILITIES: Availability[] = ['Available', 'Reserved', 'Sold'];
 
@@ -34,7 +35,19 @@ interface PartLine {
     componentConditionId: number | null;
     name: string;
     details: string;
+    /** The line's name and details in the other locales. Missing in a draft saved before they existed. */
+    translations?: PartTexts;
 }
+
+/** The line's own name and details in one locale. */
+const lineText = (line: PartLine, locale: Locale): PartText =>
+    locale === DEFAULT_LOCALE ? { name: line.name, details: line.details } : line.translations?.[locale] ?? EMPTY_PART_TEXT;
+
+/** The line with its own text in one locale changed. */
+const withLineText = (line: PartLine, locale: Locale, changes: Partial<PartText>): PartLine =>
+    locale === DEFAULT_LOCALE
+        ? { ...line, ...changes }
+        : { ...line, translations: { ...line.translations, [locale]: { ...lineText(line, locale), ...changes } } };
 
 const emptyTranslation = (locale: Locale): BuildTranslation => ({ locale, title: '', summary: '', description: '' });
 
@@ -71,6 +84,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
             componentConditionId: c.condition?.id ?? null,
             name: c.componentPartId ? '' : c.name,
             details: c.details ?? '',
+            translations: toPartTexts(c.translations),
         })) ?? [],
     );
 
@@ -176,7 +190,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
             const imported = { title: ad.title, summary: ad.summary, description: ad.description };
             if (imported.title || imported.summary || imported.description) {
-                await translateInto(activeLocale, imported);
+                await translateInto(activeLocale, imported, { withParts: false });
             }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : dict.admin.importFailed);
@@ -187,7 +201,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
     // The advert is Norwegian; the other languages are filled from it so the admin edits a
     // draft instead of writing each one from scratch.
-    const translateInto = async (source: Locale, fields: TranslatableFields) => {
+    const translateInto = async (source: Locale, fields: TranslatableFields, { withParts = true } = {}) => {
         const targets = LOCALES.filter(locale => locale !== source);
         setTranslating(true);
         try {
@@ -198,6 +212,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                     summary: translated.summary,
                     description: translated.description,
                 });
+                if (withParts) await translateParts(source, target);
             }
             toast.success(
                 dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', ')),
@@ -207,6 +222,40 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         } finally {
             setTranslating(false);
         }
+    };
+
+    /**
+     * Translates the parts list's own text. A free-text line's name and details are always translated. A catalog
+     * line takes its text from the catalog, which has its own translations, so only details written on the line
+     * itself are translated, and only while the target locale has none yet.
+     */
+    const translateParts = async (source: Locale, target: Locale) => {
+        const jobs: Array<{ index: number; field: keyof PartText; text: string }> = [];
+        parts.forEach((line, index) => {
+            const from = lineText(line, source);
+            const to = lineText(line, target);
+            if (line.componentPartId == null) {
+                if (from.name.trim()) jobs.push({ index, field: 'name', text: from.name.trim() });
+                if (from.details.trim()) jobs.push({ index, field: 'details', text: from.details.trim() });
+            } else if (from.details.trim() && !to.details.trim()) {
+                jobs.push({ index, field: 'details', text: from.details.trim() });
+            }
+        });
+        if (jobs.length === 0) return;
+
+        const translated = await TranslationService.translateTexts(jobs.map(job => job.text), source, target);
+        // A line added, removed or edited while the request ran no longer holds the text that was sent, so its
+        // translation is dropped instead of landing on another line.
+        setParts(prev => {
+            const next = [...prev];
+            jobs.forEach((job, n) => {
+                const current = next[job.index];
+                if (current && lineText(current, source)[job.field].trim() === job.text) {
+                    next[job.index] = withLineText(current, target, { [job.field]: translated[n] });
+                }
+            });
+            return next;
+        });
     };
 
     useEffect(() => {
@@ -220,6 +269,10 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
     const patchPart = (index: number, changes: Partial<PartLine>) =>
         setParts(prev => prev.map((p, i) => (i === index ? { ...p, ...changes } : p)));
+
+    /** Changes a line's name or details in the language tab on screen. */
+    const patchLineText = (index: number, changes: Partial<PartText>) =>
+        setParts(prev => prev.map((p, i) => (i === index ? withLineText(p, activeLocale, changes) : p)));
 
     /** Marks the part rows the API refused for a missing condition. True when it refused any. */
     const showConditionErrors = (err: unknown) => {
@@ -269,6 +322,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                 name: p.componentPartId ? null : p.name.trim() || null,
                 details: p.details.trim() || null,
                 sortOrder: i,
+                translations: toPartTranslations(p.translations, { withName: p.componentPartId == null }),
             })),
         };
 
@@ -300,6 +354,14 @@ export default function BuildForm({ build, onSaved, onCancel }: {
     const translation = translations[activeLocale];
     const selectedClass = classes.find(c => c.id === buildClassId);
     const allParts = tree.flatMap(category => category.parts);
+
+    // What the site shows for a line's details when the field on this tab is left empty.
+    const detailsFallback = (line: PartLine): string | undefined => {
+        const part = allParts.find(p => p.id === line.componentPartId);
+        const partDetails = part?.translations?.find(t => t.locale === activeLocale)?.details ?? part?.details;
+        if (activeLocale === DEFAULT_LOCALE) return partDetails ?? undefined;
+        return line.details.trim() || partDetails || undefined;
+    };
 
     return (
         <div className="space-y-6 rounded-2xl border border-gray-200 p-5">
@@ -526,7 +588,12 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                                                     {tree.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                                 </select>
                                             </div>
-                                            <TextInput label={dict.admin.name} value={part.name} onChange={e => patchPart(i, { name: e.target.value })} />
+                                            <TextInput
+                                                label={dict.admin.name}
+                                                value={lineText(part, activeLocale).name}
+                                                placeholder={activeLocale === DEFAULT_LOCALE ? undefined : part.name}
+                                                onChange={e => patchLineText(i, { name: e.target.value })}
+                                            />
                                         </>
                                     )}
 
@@ -560,8 +627,9 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                             <TextArea
                                 label={dict.admin.details}
                                 rows={2}
-                                value={part.details}
-                                onChange={e => patchPart(i, { details: e.target.value })}
+                                value={lineText(part, activeLocale).details}
+                                placeholder={detailsFallback(part)}
+                                onChange={e => patchLineText(i, { details: e.target.value })}
                             />
                         </div>
                     ))}

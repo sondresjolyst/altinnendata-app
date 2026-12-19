@@ -15,6 +15,13 @@ export interface ComponentCategory {
     translations: CategoryTranslation[];
 }
 
+/** A part's or a parts list line's text in a locale other than the default. A null field shows the default locale's text. */
+export interface PartTranslation {
+    locale: string;
+    name: string | null;
+    details: string | null;
+}
+
 export interface ComponentManufacturer {
     id: number;
     name: string;
@@ -28,6 +35,7 @@ export interface ComponentPart {
     manufacturerName: string | null;
     name: string;
     details: string | null;
+    translations: PartTranslation[];
 }
 
 export interface CategoryTree extends Omit<ComponentCategory, 'translations'> {
@@ -45,6 +53,7 @@ export interface PartInput {
     manufacturerId: number | null;
     name: string;
     details: string | null;
+    translations: PartTranslation[];
 }
 
 const ComponentService = {

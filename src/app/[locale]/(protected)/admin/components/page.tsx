@@ -2,37 +2,106 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
-import { CheckIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { CheckIcon, LanguageIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import ComponentService, { CategoryTree, ComponentCategory, ComponentManufacturer, ComponentPart } from '@/services/componentService';
 import { TextArea, TextInput } from '@sjolystinnovation/app-kit/ui';
-import { DEFAULT_LOCALE, LOCALES } from '@/i18n/config';
+import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
+import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
+import TranslationService from '@/services/translationService';
+import { EMPTY_PART_TEXT, type PartText, type PartTexts, toPartTexts, toPartTranslations } from '@/lib/partText';
 
 interface PartDraft {
     categoryId: number | '';
     manufacturerId: number | '';
     name: string;
     details: string;
+    /** The name and details in the other locales. */
+    translations: PartTexts;
 }
 
-const EMPTY_PART: PartDraft = { categoryId: '', manufacturerId: '', name: '', details: '' };
+const EMPTY_PART: PartDraft = { categoryId: '', manufacturerId: '', name: '', details: '', translations: {} };
 
 const toPartDraft = (part: ComponentPart): PartDraft => ({
     categoryId: part.categoryId,
     manufacturerId: part.manufacturerId ?? '',
     name: part.name,
     details: part.details ?? '',
+    translations: toPartTexts(part.translations),
 });
+
+/** The draft's name and details in one locale. */
+const textIn = (draft: PartDraft, locale: Locale): PartText =>
+    locale === DEFAULT_LOCALE ? { name: draft.name, details: draft.details } : draft.translations[locale] ?? EMPTY_PART_TEXT;
+
+/** The change that sets the draft's text in one locale. */
+const withText = (draft: PartDraft, locale: Locale, changes: Partial<PartText>): Partial<PartDraft> =>
+    locale === DEFAULT_LOCALE
+        ? changes
+        : { translations: { ...draft.translations, [locale]: { ...textIn(draft, locale), ...changes } } };
+
+/** Changes to a draft, or a function that makes them from the latest draft. */
+type PartChanges = Partial<PartDraft> | ((latest: PartDraft) => Partial<PartDraft>);
+
+const applyChanges = (draft: PartDraft, changes: PartChanges): PartDraft =>
+    ({ ...draft, ...(typeof changes === 'function' ? changes(draft) : changes) });
 
 function PartFields({ draft, onChange, categories, manufacturers }: {
     draft: PartDraft;
-    onChange: (changes: Partial<PartDraft>) => void;
+    /** Takes the changes, or a function that makes them from the latest draft. */
+    onChange: (changes: PartChanges) => void;
     categories: ComponentCategory[];
     manufacturers: ComponentManufacturer[];
 }) {
     const { dict } = useDictionary();
+    const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
+    const [translating, setTranslating] = useState(false);
+    const text = textIn(draft, activeLocale);
+    const fallback = activeLocale === DEFAULT_LOCALE ? undefined : textIn(draft, DEFAULT_LOCALE);
+
+    // Fills the other locales from the one on screen, as the build form does.
+    const translate = async () => {
+        const targets = LOCALES.filter(locale => locale !== activeLocale);
+        // An empty field is not sent, so it never clears the text the other locale already has.
+        const fields = (['name', 'details'] as const).filter(field => text[field].trim() !== '');
+        const source = fields.map(field => text[field].trim());
+        setTranslating(true);
+        try {
+            for (const target of targets) {
+                const translated = await TranslationService.translateTexts(source, activeLocale, target);
+                const changes: Partial<PartText> = Object.fromEntries(fields.map((field, n) => [field, translated[n]]));
+                // Applied to the latest draft, so what was typed while the request ran is kept.
+                onChange(latest => withText(latest, target, changes));
+            }
+            toast.success(dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', ')));
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : dict.admin.translateFailed);
+        } finally {
+            setTranslating(false);
+        }
+    };
+
     return (
         <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <LocaleTabs
+                    locales={LOCALES}
+                    labels={LOCALE_LABELS}
+                    active={activeLocale}
+                    onChange={setActiveLocale}
+                    filled={Object.fromEntries(LOCALES.map(l => [l, textIn(draft, l).name.trim() !== '' || textIn(draft, l).details.trim() !== ''])) as Record<Locale, boolean>}
+                    notFilled={dict.admin.notFilled}
+                />
+                <button
+                    type="button"
+                    onClick={translate}
+                    disabled={translating || text.name.trim() === ''}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-3 py-1.5 text-xs hover:bg-gray-200 disabled:opacity-50"
+                >
+                    <LanguageIcon className="h-4 w-4" /> {translating ? dict.admin.translating : dict.admin.translate}
+                </button>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">{dict.builds.category.label}</label>
@@ -56,13 +125,19 @@ function PartFields({ draft, onChange, categories, manufacturers }: {
                         {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                 </div>
-                <TextInput label={dict.admin.name} value={draft.name} onChange={e => onChange({ name: e.target.value })} />
+                <TextInput
+                    label={dict.admin.name}
+                    value={text.name}
+                    placeholder={fallback?.name}
+                    onChange={e => onChange(withText(draft, activeLocale, { name: e.target.value }))}
+                />
             </div>
 
             <TextArea
                 label={dict.admin.details}
-                value={draft.details}
-                onChange={e => onChange({ details: e.target.value })}
+                value={text.details}
+                placeholder={fallback?.details}
+                onChange={e => onChange(withText(draft, activeLocale, { details: e.target.value }))}
             />
         </>
     );
@@ -216,6 +291,7 @@ export default function AdminComponentsPage() {
         manufacturerId: draft.manufacturerId === '' ? null : Number(draft.manufacturerId),
         name: draft.name.trim(),
         details: draft.details.trim() || null,
+        translations: toPartTranslations(draft.translations),
     });
 
     const addPart = async () => {
@@ -401,7 +477,7 @@ export default function AdminComponentsPage() {
                                             <div className="space-y-4">
                                                 <PartFields
                                                     draft={editPart}
-                                                    onChange={changes => setEditPart(prev => ({ ...prev, ...changes }))}
+                                                    onChange={changes => setEditPart(prev => applyChanges(prev, changes))}
                                                     categories={categories}
                                                     manufacturers={manufacturers}
                                                 />
@@ -457,7 +533,7 @@ export default function AdminComponentsPage() {
                 <div className="space-y-4 rounded-2xl border border-gray-200 p-4">
                     <PartFields
                         draft={newPart}
-                        onChange={changes => setNewPart(prev => ({ ...prev, ...changes }))}
+                        onChange={changes => setNewPart(prev => applyChanges(prev, changes))}
                         categories={categories}
                         manufacturers={manufacturers}
                     />

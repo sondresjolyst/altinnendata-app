@@ -62,7 +62,7 @@ describe('buy page', () => {
     it('shows the main parts with their condition above the checkout form', async () => {
         const part = (id: number, categoryKey: string, categoryName: string, name: string, condition: string | null) => ({
             id, componentPartId: null, componentCategoryId: null, categoryKey, categoryName, manufacturerName: null, name, details: null,
-            condition: condition ? { id: condition === 'Ny' ? 2 : 1, key: condition.toLowerCase(), name: condition } : null, sortOrder: id,
+            condition: condition ? { id: condition === 'Ny' ? 2 : 1, key: condition.toLowerCase(), name: condition } : null, sortOrder: id, translations: [],
         });
         vi.mocked(publicGet).mockResolvedValue(build({
             components: [

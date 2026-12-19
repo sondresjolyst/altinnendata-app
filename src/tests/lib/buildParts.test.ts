@@ -5,6 +5,7 @@ import type { BuildComponent } from '@/services/buildService';
 const part = (id: number, categoryKey: string | null, overrides: Partial<BuildComponent> = {}): BuildComponent => ({
     id,
     componentPartId: null,
+    translations: [],
     componentCategoryId: null,
     categoryKey,
     categoryName: categoryKey,
