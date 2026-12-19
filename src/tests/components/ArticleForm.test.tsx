@@ -4,12 +4,13 @@ import ArticleForm from '@/app/[locale]/(protected)/admin/articles/ArticleForm';
 import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { getDictionary } from '@/i18n/dictionaries';
 import { nbSectionTypeLabels, nbSectionsEditorStrings as nb } from '@sjolystinnovation/app-kit/locales/nb';
-import { resetTestMocks, toastSpies } from '@sjolystinnovation/app-kit/testing';
+import { makeSession, resetTestMocks, setSession, toastSpies } from '@sjolystinnovation/app-kit/testing';
 import type { ArticleAdmin, ArticleSection } from '@/services/articleService';
 
 const dict = getDictionary('no');
 const text = dict.admin.articlesForm;
 
+vi.mock('next-auth/react', async () => (await import('@sjolystinnovation/app-kit/testing')).nextAuthMock());
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 
 const service = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), remove: vi.fn() }));
@@ -38,14 +39,16 @@ function article(overrides: Partial<ArticleAdmin> = {}): ArticleAdmin {
     };
 }
 
+const DRAFT_KEY = 'altinnendata:draft:user-1:article:new';
+
 function renderForm(value: ArticleAdmin | null = null) {
     const props = { onSaved: vi.fn(), onClose: vi.fn(), onDeleted: vi.fn() };
-    render(
+    const view = render(
         <DictionaryProvider locale="no">
             <ArticleForm article={value} {...props} />
         </DictionaryProvider>,
     );
-    return props;
+    return { ...props, unmount: view.unmount };
 }
 
 const saveButton = () => screen.getByRole('button', { name: text.save });
@@ -54,7 +57,9 @@ const block = (id: string) => document.getElementById(`article-section-${id}`)!;
 
 describe('ArticleForm', () => {
     beforeEach(() => {
+        window.localStorage.clear();
         resetTestMocks();
+        setSession(makeSession({ user: { id: 'user-1', name: 'admin', email: 'a@b.no', roles: ['Admin'] }, accessToken: 't' }));
         service.create.mockReset();
         service.update.mockReset();
         service.remove.mockReset();
@@ -144,6 +149,38 @@ describe('ArticleForm', () => {
             await act(async () => finish({ result: { locale: 'en', title: 'Slow PC', summary: 'Hva du gjør', sections: [] }, failed: 2 }));
             expect(screen.getByRole('status')).toHaveTextContent(text.translatedPartly.replace('{n}', '2'));
             expect(screen.queryByRole('button', { name: text.cancel })).not.toBeInTheDocument();
+        });
+
+        it('makes the English fields read-only while it runs', async () => {
+            translateArticle.mockImplementation(() => new Promise(() => {}));
+            renderForm(article({
+                translations: [article().translations[0], { locale: 'en', title: 'Old', summary: '', sections: [textBlock('e', 'H')] }],
+            }));
+            fireEvent.click(englishTab());
+            fireEvent.click(screen.getByRole('button', { name: text.translateFrom }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.translate }));
+
+            await waitFor(() => expect(screen.getByLabelText(text.title)).toBeDisabled());
+            expect(screen.getByLabelText(text.summary)).toBeDisabled();
+            expect(within(block('e')).getByLabelText(nb.heading)).toBeDisabled();
+            expect(screen.getByRole('button', { name: new RegExp(nb.addSection) })).toBeDisabled();
+        });
+
+        it('shows the progress and the cancel button on every tab', async () => {
+            let progress!: (done: number, total: number) => void;
+            translateArticle.mockImplementation((_source, _from, _to, options: { onProgress: (d: number, t: number) => void }) => {
+                progress = options.onProgress;
+                return new Promise(() => {});
+            });
+            renderForm(article());
+            fireEvent.click(englishTab());
+            fireEvent.click(screen.getByRole('button', { name: text.translateFrom }));
+            act(() => progress(2, 5));
+
+            fireEvent.click(screen.getByRole('button', { name: 'Norsk' }));
+            expect(screen.getByText('2 av 5 (English)')).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: text.cancel })).toBeInTheDocument();
+            expect(screen.getByLabelText(text.title)).toBeEnabled();
         });
 
         it('stops on cancel and keeps the English tab as it was', async () => {
@@ -271,6 +308,86 @@ describe('ArticleForm', () => {
             fireEvent.click(within(dialog).getByRole('button', { name: text.delete }));
             await waitFor(() => expect(service.remove).toHaveBeenCalledWith(7));
             expect(onDeleted).toHaveBeenCalled();
+        });
+    });
+
+    describe('unsaved work', () => {
+        const typeTitle = (value: string) => fireEvent.change(screen.getByLabelText(text.title), { target: { value } });
+        const stored = () => waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull());
+
+        it('offers the draft again after the form is opened anew, and restores it', async () => {
+            const first = renderForm();
+            typeTitle('Halvferdig artikkel');
+            await stored();
+            first.unmount();
+
+            renderForm();
+            expect(await screen.findByText(dict.admin.draftFound)).toBeInTheDocument();
+            expect(screen.getByLabelText(text.title)).toHaveValue('');
+            fireEvent.click(screen.getByRole('button', { name: dict.admin.restoreDraft }));
+            expect(screen.getByLabelText(text.title)).toHaveValue('Halvferdig artikkel');
+            expect(screen.queryByText(dict.admin.draftFound)).not.toBeInTheDocument();
+        });
+
+        it('throws the draft away when discarded', async () => {
+            const empty = { title: '', summary: '', sections: [] };
+            window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), value: { drafts: { no: { ...empty, title: 'X' }, en: empty }, slug: '', coverImageId: null, published: false } }));
+            renderForm();
+            fireEvent.click(await screen.findByRole('button', { name: dict.admin.discardDraft }));
+            expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+            expect(screen.getByLabelText(text.title)).toHaveValue('');
+        });
+
+        it('clears the draft after a save', async () => {
+            service.create.mockResolvedValue(article());
+            renderForm();
+            typeTitle('Treg PC');
+            await stored();
+            fireEvent.click(saveButton());
+            await waitFor(() => expect(service.create).toHaveBeenCalled());
+            await waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull());
+        });
+
+        it('asks before closing with unsaved changes', async () => {
+            const { onClose } = renderForm(article());
+            typeTitle('Endret');
+            fireEvent.click(screen.getByRole('button', { name: text.close }));
+
+            const dialog = await screen.findByRole('dialog');
+            expect(dialog).toHaveTextContent(text.unsavedConfirm);
+            expect(onClose).not.toHaveBeenCalled();
+            fireEvent.click(within(dialog).getByRole('button', { name: text.closeWithoutSaving }));
+            expect(onClose).toHaveBeenCalled();
+        });
+
+        it('closes at once without changes', () => {
+            const { onClose } = renderForm(article());
+            fireEvent.click(screen.getByRole('button', { name: text.close }));
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(onClose).toHaveBeenCalled();
+        });
+
+        it('closes at once after the changes are saved', async () => {
+            service.update.mockResolvedValue(article());
+            const { onClose } = renderForm(article());
+            typeTitle('Endret');
+            fireEvent.click(saveButton());
+            await waitFor(() => expect(service.update).toHaveBeenCalled());
+            await waitFor(() => expect(saveButton()).toBeEnabled());
+            fireEvent.click(screen.getByRole('button', { name: text.close }));
+            expect(onClose).toHaveBeenCalled();
+        });
+
+        it('warns before the page is left with unsaved changes', () => {
+            renderForm(article());
+            const clean = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(clean);
+            expect(clean.defaultPrevented).toBe(false);
+
+            typeTitle('Endret');
+            const dirty = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(dirty);
+            expect(dirty.defaultPrevented).toBe(true);
         });
     });
 

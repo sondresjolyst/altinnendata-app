@@ -262,7 +262,7 @@
       "translateFrom": "Oversett fra norsk",
       "translated": "Oversatt til engelsk. Les gjennom før du lagrer.",
       "translatedPartly": "Oversatt til engelsk. {n} deler kunne ikke oversettes og står fortsatt på norsk.",
-      "sectionsHelp": "Legg kode i en egen blokk, med tre bakstreker (```) på linjen før og linjen etter.",
+      "sectionsHelp": "Kode legger du mellom en linje med ``` over og en linje med ``` under.",
       "errorsFound": "Noe må rettes før artikkelen kan lagres. Se feltene som er merket med rødt.",
       "errorsIn": "Gjelder: {locales}.",
       "titleRequired": "Skriv en tittel.",
@@ -280,7 +280,10 @@
       "noArticles": "Ingen artikler ennå.",
       "close": "Lukk",
       "card": "Skriv artikler om vanlige PC-problemer.",
-      "cardCount": "{n} totalt"
+      "cardCount": "{n} totalt",
+      "unsavedTitle": "Lukke uten å lagre?",
+      "unsavedConfirm": "Du har endringer som ikke er lagret. Vil du lukke likevel?",
+      "closeWithoutSaving": "Lukk uten å lagre"
     },
     "components": "Komponenter",
     "content": "Forside",

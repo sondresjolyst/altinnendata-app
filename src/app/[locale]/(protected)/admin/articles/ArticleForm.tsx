@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { ArrowTopRightOnSquareIcon, EyeIcon, LanguageIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ImagePicker } from '@sjolystinnovation/app-kit/sections';
+import { useFormDraft } from '@sjolystinnovation/app-kit/forms';
 import { Alert, ConfirmDialog, fillTemplate, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
 import ArticleService, { type ArticleAdmin, type ArticleInput, type ArticleSection } from '@/services/articleService';
 import { translateArticle } from '@/lib/articleTranslation';
 import SectionsEditor, { sectionImages, sectionsEditorStrings } from '@/components/SectionsEditor';
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, localeHref, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
+import { sessionConfig } from '@/lib/session';
 import type { Section } from '@/types/content';
 import ArticlePreview from './ArticlePreview';
 import { articleEditors, BlockErrorsContext, MAX_BLOCKS, type BlockErrors } from './ArticleSectionEditors';
@@ -32,6 +35,26 @@ const hasContent = (draft: Draft) => draft.title.trim() !== '' || draft.summary.
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
+/** What the form edits, as the draft stores it and as the unsaved check compares it. */
+interface FormValues {
+    drafts: Record<Locale, Draft>;
+    slug: string;
+    coverImageId: string | null;
+    published: boolean;
+}
+
+function valuesOf(article: ArticleAdmin | null): FormValues {
+    return {
+        drafts: Object.fromEntries(LOCALES.map(l => {
+            const t = article?.translations.find(x => x.locale === l);
+            return [l, t ? { title: t.title, summary: t.summary ?? '', sections: t.sections } : emptyDraft()];
+        })) as Record<Locale, Draft>,
+        slug: article?.slug ?? '',
+        coverImageId: article?.coverImageId ?? null,
+        published: article?.published ?? false,
+    };
+}
+
 export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
     article: ArticleAdmin | null;
     /** Called after every save. The form stays open, now with the saved article. */
@@ -42,23 +65,59 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
     const { dict, locale } = useDictionary();
     const text = dict.admin.articlesForm;
 
+    const { data: session } = useSession();
     const [saved, setSaved] = useState<ArticleAdmin | null>(article);
     const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
-    const [drafts, setDrafts] = useState<Record<Locale, Draft>>(() =>
-        Object.fromEntries(LOCALES.map(l => {
-            const t = article?.translations.find(x => x.locale === l);
-            return [l, t ? { title: t.title, summary: t.summary ?? '', sections: t.sections } : emptyDraft()];
-        })) as Record<Locale, Draft>,
-    );
+    const [drafts, setDrafts] = useState(() => valuesOf(article).drafts);
     const [slug, setSlug] = useState(article?.slug ?? '');
     const [coverImageId, setCoverImageId] = useState<string | null>(article?.coverImageId ?? null);
     const [published, setPublished] = useState(article?.published ?? false);
+
+    const values: FormValues = { drafts, slug, coverImageId, published };
+    // The values as last saved, or as opened. The form is dirty while it differs from them.
+    const [baseline, setBaseline] = useState(() => JSON.stringify(valuesOf(article)));
+    const dirty = JSON.stringify(values) !== baseline;
+    const [confirmingClose, setConfirmingClose] = useState(false);
+
+    const draftStore = useFormDraft(sessionConfig, {
+        owner: session?.user?.id,
+        scope: `article:${saved?.id ?? 'new'}`,
+        value: values,
+    });
+
+    const restoreDraft = () => {
+        const stored = draftStore.pending;
+        if (!stored) return;
+        // A draft saved before a field was added lacks that key, and the field keeps what it has.
+        if (stored.drafts !== undefined) setDrafts(stored.drafts);
+        if (stored.slug !== undefined) setSlug(stored.slug);
+        if (stored.coverImageId !== undefined) setCoverImageId(stored.coverImageId);
+        if (stored.published !== undefined) setPublished(stored.published);
+        draftStore.dismiss();
+    };
+
+    // The browser asks before the tab is closed or reloaded while the form has unsaved changes.
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (e: BeforeUnloadEvent) => {
+            e.preventDefault();
+            e.returnValue = '';
+        };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [dirty]);
+
+    const close = () => {
+        if (dirty) setConfirmingClose(true);
+        else onClose();
+    };
     const [saving, setSaving] = useState(false);
     const [previewing, setPreviewing] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const errors = useFormErrors();
 
-    const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+    // The language being translated into, with how far it has come.
+    const [progress, setProgress] = useState<{ target: Locale; done: number; total: number } | null>(null);
     const [translateResult, setTranslateResult] = useState<string | null>(null);
     const [confirmingOverwrite, setConfirmingOverwrite] = useState(false);
     const translation = useRef<AbortController | null>(null);
@@ -146,6 +205,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             setSaved(result);
             setSlug(result.slug);
             setPublished(result.published);
+            setBaseline(JSON.stringify({ ...values, slug: result.slug, published: result.published }));
+            draftStore.clear();
             toast.success(text.saved);
             onSaved(result);
         } catch (err) {
@@ -170,7 +231,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
     const runTranslation = async (target: Locale) => {
         const controller = new AbortController();
         translation.current = controller;
-        setProgress({ done: 0, total: 0 });
+        setProgress({ target, done: 0, total: 0 });
         setTranslateResult(null);
         try {
             const source = drafts[DEFAULT_LOCALE];
@@ -178,7 +239,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                 { locale: DEFAULT_LOCALE, ...source },
                 DEFAULT_LOCALE,
                 target,
-                { onProgress: (done, total) => setProgress({ done, total }), signal: controller.signal },
+                { onProgress: (done, total) => setProgress({ target, done, total }), signal: controller.signal },
             );
             patchDraft(target, { title: result.title, summary: result.summary, sections: result.sections });
             setTranslateResult(failed > 0 ? fillTemplate(text.translatedPartly, { n: String(failed) }) : text.translated);
@@ -221,6 +282,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             });
             setSaved(result);
             setPublished(false);
+            // The form may still hold edits that were not part of this save.
+            setBaseline(JSON.stringify(valuesOf(result)));
             setConfirmingDelete(false);
             toast.success(text.unpublished);
             onSaved(result);
@@ -238,6 +301,21 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
 
     return (
         <div ref={root} className="space-y-6 rounded-2xl border border-gray-200 p-5">
+            {draftStore.pending && (
+                <Alert variant="warning">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{dict.admin.draftFound}</span>
+                        <span className="flex gap-3">
+                            <button type="button" onClick={restoreDraft} className="font-semibold underline underline-offset-2">
+                                {dict.admin.restoreDraft}
+                            </button>
+                            <button type="button" onClick={() => { draftStore.clear(); draftStore.dismiss(); }} className="underline underline-offset-2">
+                                {dict.admin.discardDraft}
+                            </button>
+                        </span>
+                    </div>
+                </Alert>
+            )}
             {problem && <Alert variant="error">{problem}</Alert>}
             {errors.any(errors.current) && (
                 <Alert variant="error">
@@ -308,7 +386,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                         filled={Object.fromEntries(LOCALES.map(l => [l, drafts[l].title.trim() !== ''])) as Record<Locale, boolean>}
                         notFilled={dict.admin.notFilled}
                     />
-                    {activeLocale !== DEFAULT_LOCALE && (
+                    {(progress || activeLocale !== DEFAULT_LOCALE) && (
                         <div className="flex flex-wrap items-center gap-2">
                             {progress ? (
                                 <>
@@ -316,6 +394,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                                         {progress.total > 0
                                             ? fillTemplate(text.translating, { done: String(progress.done), total: String(progress.total) })
                                             : dict.admin.translating}
+                                        {progress.target !== activeLocale && ` (${LOCALE_LABELS[progress.target]})`}
                                     </span>
                                     <button
                                         type="button"
@@ -351,7 +430,8 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                         sections={draft.sections}
                     />
                 ) : (
-                    <>
+                    // Read-only while a translation into this language runs, so nothing typed is overwritten.
+                    <fieldset disabled={progress?.target === activeLocale} className="min-w-0 space-y-4">
                         <TextInput
                             label={text.title}
                             maxLength={LIMITS.title}
@@ -383,7 +463,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                             </BlockErrorsContext.Provider>
                             <p className="mt-2 text-xs text-gray-500">{text.sectionsHelp}</p>
                         </div>
-                    </>
+                    </fieldset>
                 )}
             </div>
 
@@ -400,7 +480,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                     )}
                 </div>
                 <div className="flex gap-2">
-                    <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900">
+                    <button type="button" onClick={close} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900">
                         {text.close}
                     </button>
                     <button
@@ -422,6 +502,17 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                     strings={dialogStrings}
                     onConfirm={() => { setConfirmingOverwrite(false); void runTranslation(activeLocale); }}
                     onClose={() => setConfirmingOverwrite(false)}
+                />
+            )}
+
+            {confirmingClose && (
+                <ConfirmDialog
+                    title={text.unsavedTitle}
+                    message={text.unsavedConfirm}
+                    confirmLabel={text.closeWithoutSaving}
+                    strings={dialogStrings}
+                    onConfirm={() => { setConfirmingClose(false); onClose(); }}
+                    onClose={() => setConfirmingClose(false)}
                 />
             )}
 

@@ -262,7 +262,7 @@
       "translateFrom": "Translate from Norwegian",
       "translated": "Translated to English. Read it through before saving.",
       "translatedPartly": "Translated to English. {n} pieces could not be translated and are still in Norwegian.",
-      "sectionsHelp": "Put code in its own block, with three backticks (```) on the line before and the line after.",
+      "sectionsHelp": "Put code between a line with ``` above and a line with ``` below.",
       "errorsFound": "Fix the fields marked in red before the article can be saved.",
       "errorsIn": "In: {locales}.",
       "titleRequired": "Write a title.",
@@ -280,7 +280,10 @@
       "noArticles": "No articles yet.",
       "close": "Close",
       "card": "Write articles about common PC problems.",
-      "cardCount": "{n} total"
+      "cardCount": "{n} total",
+      "unsavedTitle": "Close without saving?",
+      "unsavedConfirm": "You have changes that are not saved. Close anyway?",
+      "closeWithoutSaving": "Close without saving"
     },
     "components": "Components",
     "content": "Front page",

@@ -15,6 +15,7 @@ const articles = vi.hoisted(() => ({ listAll: vi.fn(), getForEdit: vi.fn(), crea
 const admin = vi.hoisted(() => ({ getStats: vi.fn() }));
 const shell = vi.hoisted(() => ({ tabs: [] as { href: string; label: string }[] }));
 
+vi.mock('next-auth/react', async () => (await import('@sjolystinnovation/app-kit/testing')).nextAuthMock());
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 vi.mock('next/navigation', async () => (await import('@sjolystinnovation/app-kit/testing')).nextNavigationMock());
 vi.mock('@/services/articleService', () => ({ default: articles }));
