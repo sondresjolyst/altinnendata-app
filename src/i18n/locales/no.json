@@ -69,6 +69,7 @@
   },
   "articles": {
     "title": "Artikler",
+    "intro": "Tips og forklaringer om vanlige PC-problemer, oppgraderinger og valg av datamaskin.",
     "empty": "Ingen artikler ennå.",
     "published": "Publisert",
     "updated": "Oppdatert",

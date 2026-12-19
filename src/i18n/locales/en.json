@@ -69,6 +69,7 @@
   },
   "articles": {
     "title": "Articles",
+    "intro": "Tips and explanations about common PC problems, upgrades and choosing a computer.",
     "empty": "No articles yet.",
     "published": "Published",
     "updated": "Updated",
