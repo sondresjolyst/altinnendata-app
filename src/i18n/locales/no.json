@@ -6,6 +6,7 @@
   "nav": {
     "home": "Hjem",
     "builds": "Datamaskiner",
+    "articles": "Artikler",
     "contact": "Kontakt",
     "admin": "Admin",
     "signIn": "Logg inn",
@@ -65,6 +66,13 @@
     "previousImage": "Forrige bilde",
     "nextImage": "Neste bilde",
     "imageOf": "Bilde {n} av {total}"
+  },
+  "articles": {
+    "title": "Artikler",
+    "empty": "Ingen artikler ennå.",
+    "published": "Publisert",
+    "updated": "Oppdatert",
+    "cta": "Trenger du en PC? Se maskinene våre eller ta kontakt."
   },
   "contact": {
     "title": "Kontakt",
@@ -229,6 +237,29 @@
     "title": "Admin",
     "dashboard": "Oversikt",
     "builds": "Datamaskiner",
+    "articles": "Artikler",
+    "articlesForm": {
+      "title": "Tittel",
+      "summary": "Sammendrag",
+      "slug": "Adresse",
+      "slugHelp": "Publiserte adresser fortsetter å virke etter endring.",
+      "cover": "Forsidebilde",
+      "sections": "Innhold",
+      "published": "Publisert",
+      "preview": "Forhåndsvis",
+      "view": "Vis artikkel",
+      "save": "Lagre artikkel",
+      "delete": "Slett artikkel",
+      "deleteConfirm": "Vil du slette denne artikkelen? Dette kan ikke angres.",
+      "unpublishInstead": "Avpubliser i stedet",
+      "translate": "Oversett",
+      "translating": "{done} av {total}",
+      "cancel": "Avbryt",
+      "translateFailed": "Oversettelsen feilet",
+      "overwriteConfirm": "Oversettelsen erstatter teksten som allerede er skrevet. Vil du fortsette?",
+      "newArticle": "Ny artikkel",
+      "saved": "Artikkel lagret"
+    },
     "components": "Komponenter",
     "content": "Forside",
     "legal": "Juridiske sider",

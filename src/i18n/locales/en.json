@@ -6,6 +6,7 @@
   "nav": {
     "home": "Home",
     "builds": "Computers",
+    "articles": "Articles",
     "contact": "Contact",
     "admin": "Admin",
     "signIn": "Sign in",
@@ -65,6 +66,13 @@
     "previousImage": "Previous image",
     "nextImage": "Next image",
     "imageOf": "Image {n} of {total}"
+  },
+  "articles": {
+    "title": "Articles",
+    "empty": "No articles yet.",
+    "published": "Published",
+    "updated": "Updated",
+    "cta": "Need a PC? See our machines or get in touch."
   },
   "contact": {
     "title": "Contact",
@@ -229,6 +237,29 @@
     "title": "Admin",
     "dashboard": "Overview",
     "builds": "Computers",
+    "articles": "Articles",
+    "articlesForm": {
+      "title": "Title",
+      "summary": "Summary",
+      "slug": "Slug",
+      "slugHelp": "Published addresses keep working after a change.",
+      "cover": "Cover image",
+      "sections": "Content",
+      "published": "Published",
+      "preview": "Preview",
+      "view": "View article",
+      "save": "Save article",
+      "delete": "Delete article",
+      "deleteConfirm": "Delete this article? This cannot be undone.",
+      "unpublishInstead": "Unpublish instead",
+      "translate": "Translate",
+      "translating": "{done} of {total}",
+      "cancel": "Cancel",
+      "translateFailed": "Translation failed",
+      "overwriteConfirm": "The translation replaces the text already written. Continue?",
+      "newArticle": "New article",
+      "saved": "Article saved"
+    },
     "components": "Components",
     "content": "Front page",
     "legal": "Legal pages",
