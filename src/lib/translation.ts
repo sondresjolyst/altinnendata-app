@@ -69,9 +69,29 @@ async function translateInBatches(lines: string[], from: Locale, to: Locale): Pr
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
+/**
+ * Gives each line the number of the fenced code block it belongs to, fences included, or null
+ * for a line outside every block. An unclosed block runs to the end of the text.
+ */
+export function codeBlocks(lines: string[]): Array<number | null> {
+    let fence: string | null = null;
+    let block = -1;
+    return lines.map(line => {
+        if (fence != null) {
+            const closing = line.match(CLOSING_FENCE)?.[1];
+            if (closing && closing[0] === fence[0] && closing.length >= fence.length) fence = null;
+            return block;
+        }
+        fence = line.match(FENCE)?.[1] ?? null;
+        if (fence == null) return null;
+        block += 1;
+        return block;
+    });
+}
+
 // The parts of a line that must reach the reader exactly as written: inline code, autolinks, the
-// `](target)` of a link or image and the `[` that opens it, bare urls and emphasis markers. An
-// underscore inside a word is not emphasis, so it stays with the word.
+// `](target)` of a link or image and the `[` that opens it, bare urls, emphasis markers and the
+// pipes of a table row. An underscore inside a word is not emphasis, so it stays with the word.
 const FIXED = new RegExp(
     [
         String.raw`(?<tick>\x60+)[\s\S]*?\k<tick>`,
@@ -79,7 +99,7 @@ const FIXED = new RegExp(
         String.raw`\]\([^)]*\)`,
         String.raw`!?\[(?=[^\]]*\]\()`,
         String.raw`https?:\/\/[^\s<>()\[\]\x60]+`,
-        String.raw`\*+|~~|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])`,
+        String.raw`\*+|~~|\||(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])`,
     ].join('|'),
     'gu',
 );
@@ -127,17 +147,9 @@ function splitLine(line: string, runs: Run[]): string[] {
 export async function translateTexts(texts: string[], from: Locale, to: Locale): Promise<string[]> {
     const runs: Run[] = [];
     const split = texts.map(text => {
-        let fence: string | null = null;
-        return text.split('\n').map(line => {
-            if (fence != null) {
-                const closing = line.match(CLOSING_FENCE)?.[1];
-                if (closing && closing[0] === fence[0] && closing.length >= fence.length) fence = null;
-                return [line];
-            }
-            fence = line.match(FENCE)?.[1] ?? null;
-            if (fence != null || !HAS_WORDS.test(line)) return [line];
-            return splitLine(line, runs);
-        });
+        const lines = text.split('\n');
+        const blocks = codeBlocks(lines);
+        return lines.map((line, n) => (blocks[n] != null || !HAS_WORDS.test(line) ? [line] : splitLine(line, runs)));
     });
 
     if (runs.length > 0) {

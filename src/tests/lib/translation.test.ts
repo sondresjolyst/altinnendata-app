@@ -252,6 +252,15 @@ describe('translateTexts', () => {
         expect(sentLines(fetchMock)).toEqual(['filen min_fil og', 'viktig']);
     });
 
+    it('keeps the pipes of a table row and sends each cell on its own', async () => {
+        const fetchMock = upperCase();
+
+        const [result] = await translateTexts(['| Navn | Pris |\n|------|-----:|\n| Skjermkort | 9 990 kr |'], 'no', 'en');
+
+        expect(result).toBe('| NAVN | PRIS |\n|------|-----:|\n| SKJERMKORT | 9 990 KR |');
+        expect(sentLines(fetchMock)).toEqual(['Navn', 'Pris', 'Skjermkort', '9 990 kr']);
+    });
+
     it('batches the lines of all the texts together and keeps empty texts', async () => {
         const fetchMock = upperCase();
         const long = Array.from({ length: 25 }, (_, n) => `linje ${n}`).join('\n');
