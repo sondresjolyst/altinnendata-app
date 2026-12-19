@@ -55,6 +55,17 @@ describe('ContactForm', () => {
 
         await waitFor(() => expect(service.send).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kari Nordmann', message: 'Hei', locale })));
     });
+
+    it.each([
+        ['en', 'Name', 'Jane Doe', 'Email', 'jane@gmail.com', 'Message', 'Anything specific we should know?'],
+        ['no', 'Navn', 'Ola Nordmann', 'E-post', 'ola@gmail.com', 'Melding', 'Noe spesifikt vi bør vite?'],
+    ] as const)('shows example text in the name, email and message fields (%s)', (locale, name, namePh, email, emailPh, message, messagePh) => {
+        renderForm(locale);
+
+        expect(screen.getByLabelText(new RegExp(`^${name}`))).toHaveAttribute('placeholder', namePh);
+        expect(screen.getByLabelText(new RegExp(`^${email}`))).toHaveAttribute('placeholder', emailPh);
+        expect(screen.getByLabelText(new RegExp(`^${message}`))).toHaveAttribute('placeholder', messagePh);
+    });
 });
 
 describe('ContactForm pixel events', () => {
