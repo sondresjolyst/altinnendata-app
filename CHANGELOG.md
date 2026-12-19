@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.3...v1.17.0) (2026-12-19)
+
+
+### Features
+
+* **articles:** articles section ([#287](https://github.com/sondresjolyst/altinnendata-app/issues/287)) ([885334b](https://github.com/sondresjolyst/altinnendata-app/commit/885334bc0ccba5881aed69cf86914fbe7c3989c8))
+
 ## [1.16.3](https://github.com/sondresjolyst/altinnendata-app/compare/v1.16.2...v1.16.3) (2026-12-18)
 
 
