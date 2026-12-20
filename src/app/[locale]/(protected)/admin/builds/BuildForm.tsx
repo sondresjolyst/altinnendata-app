@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { ArrowDownTrayIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
-import { Alert, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
+import { Alert, fillTemplate, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
 import BuildService, { Availability, BuildAdmin, BuildInput, BuildTranslation } from '@/services/buildService';
 import BuildClassService, { BuildClass } from '@/services/buildClassService';
 import ComponentConditionService, { ComponentCondition } from '@/services/componentConditionService';
@@ -17,8 +18,9 @@ import { ImagePicker } from '@sjolystinnovation/app-kit/sections';
 import { sectionImages, sectionsEditorStrings } from '@/components/SectionsEditor';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import VersionHistory from '@/components/admin/VersionHistory';
+import BuildSuggestionService, { type BuildSuggestion } from '@/services/buildSuggestionService';
 
-import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
+import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, localeHref, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { useFormDraft } from '@sjolystinnovation/app-kit/forms';
 import { sessionConfig } from '@/lib/session';
@@ -145,6 +147,8 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
     // The part rows the API refused for a missing condition, and whether it refused a build with no parts.
     const [conditionErrorRows, setConditionErrorRows] = useState<ReadonlySet<number>>(new Set());
     const [partsMissing, setPartsMissing] = useState(false);
+    // The suggestions from connected apps that wait for a decision on this computer.
+    const [suggestions, setSuggestions] = useState<BuildSuggestion[]>([]);
 
     const values = {
         translations, category, buildClassId, availability, priceNok, builtOn, soldOn,
@@ -335,6 +339,20 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
         ComponentConditionService.list(DEFAULT_LOCALE).then(setConditions).catch(() => setConditions([]));
     }, []);
 
+    const buildId = build?.id;
+    useEffect(() => {
+        if (buildId == null) return;
+        let active = true;
+        BuildSuggestionService.list('pending')
+            .then(list => { if (active) setSuggestions(list.filter(s => s.buildId === buildId)); })
+            .catch(() => { /* The editor works without the notice. */ });
+        return () => { active = false; };
+    }, [buildId]);
+
+    // One notice per app, since each names the app that made the suggestions.
+    const suggestionsByApp = [...new Set(suggestions.map(s => s.clientName))]
+        .map(client => [client, suggestions.filter(s => s.clientName === client)] as const);
+
     const patchTranslation = (locale: Locale, changes: Partial<BuildTranslation>) =>
         setTranslations(prev => ({ ...prev, [locale]: { ...prev[locale], ...changes } }));
 
@@ -438,6 +456,18 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
 
     return (
         <div className="space-y-6 rounded-2xl border border-gray-200 p-5">
+            {suggestionsByApp.map(([client, list]) => (
+                <Alert key={client} variant="warning" role="status">
+                    <span>
+                        {list.length === 1
+                            ? fillTemplate(dict.admin.suggestions.noticeOne, { client })
+                            : fillTemplate(dict.admin.suggestions.notice, { client, n: String(list.length) })}
+                    </span>{' '}
+                    <Link href={localeHref(locale, `/admin/suggestions#suggestion-${list[0].id}`)} className="font-bold underline underline-offset-2">
+                        {list.length === 1 ? dict.admin.suggestions.noticeLinkOne : dict.admin.suggestions.noticeLinkMany}
+                    </Link>
+                </Alert>
+            ))}
             {changedElsewhere && <Alert variant="error">{dict.admin.buildChanged}</Alert>}
             {draft.pending && (
                 <Alert variant="warning">

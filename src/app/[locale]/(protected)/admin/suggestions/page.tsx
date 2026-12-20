@@ -1,0 +1,276 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { toast } from '@sjolystinnovation/app-kit/toast';
+import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
+import { Alert, fillTemplate } from '@sjolystinnovation/app-kit/ui';
+import BuildSuggestionService, { type BuildSuggestion, type BuildSuggestionDetail } from '@/services/buildSuggestionService';
+import SuggestionDiff from '@/components/admin/SuggestionDiff';
+import { localeHref } from '@/i18n/config';
+import { useDictionary } from '@/i18n/DictionaryProvider';
+import { formatDateTime } from '@/lib/format';
+
+type Tab = 'pending' | 'decided';
+
+const STATUS_TONES: Record<BuildSuggestion['status'], string> = {
+    pending: 'bg-amber-100 text-amber-800',
+    approved: 'bg-emerald-100 text-emerald-800',
+    rejected: 'bg-gray-100 text-gray-600',
+    outdated: 'bg-gray-100 text-gray-600',
+};
+
+/** How an approve or reject that the API refused ended, for the page to report and reload. */
+type Refusal = { kind: 'outdated'; suggestion: BuildSuggestion; message: string } | { kind: 'decided' };
+
+function SuggestionCard({ suggestion, onDone, onRefused }: {
+    suggestion: BuildSuggestion;
+    onDone: () => void;
+    onRefused: (refusal: Refusal) => void;
+}) {
+    const { locale, dict } = useDictionary();
+    const text = dict.admin.suggestions;
+    const pending = suggestion.status === 'pending';
+    const [detail, setDetail] = useState<BuildSuggestionDetail | null>(null);
+    const [detailFailed, setDetailFailed] = useState(false);
+    const [busy, setBusy] = useState(false);
+    // The API's reasons when it refused to save the suggested computer. The suggestion stays waiting.
+    const [errors, setErrors] = useState<string[]>([]);
+
+    useEffect(() => {
+        if (!pending) return;
+        let current = true;
+        BuildSuggestionService.get(suggestion.id)
+            .then(found => { if (current) setDetail(found); })
+            .catch(() => { if (current) setDetailFailed(true); });
+        return () => { current = false; };
+    }, [pending, suggestion.id]);
+
+    /** Handles a refusal both actions share. False when it is not one of them. */
+    const refused = (err: unknown) => {
+        const code = apiErrorCode(err);
+        if (code === 'suggestionOutdated') {
+            onRefused({ kind: 'outdated', suggestion, message: err instanceof Error ? err.message : '' });
+            return true;
+        }
+        if (code === 'suggestionDecided') {
+            onRefused({ kind: 'decided' });
+            return true;
+        }
+        return false;
+    };
+
+    const approve = async () => {
+        setBusy(true);
+        setErrors([]);
+        try {
+            await BuildSuggestionService.approve(suggestion.id);
+            toast.success(text.approved);
+            onDone();
+        } catch (err) {
+            if (refused(err)) return;
+            const fieldErrors = apiFieldErrors(err);
+            if (fieldErrors) setErrors([...new Set(Object.values(fieldErrors).flat())]);
+            else toast.error(text.approveFailed);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const reject = async () => {
+        setBusy(true);
+        setErrors([]);
+        try {
+            await BuildSuggestionService.reject(suggestion.id);
+            toast.success(text.rejected);
+            onDone();
+        } catch (err) {
+            if (!refused(err)) toast.error(text.rejectFailed);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const titleId = `suggestion-${suggestion.id}-title`;
+
+    return (
+        <article id={`suggestion-${suggestion.id}`} aria-labelledby={titleId} className="scroll-mt-24 rounded-2xl border border-gray-200 px-5 py-4">
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 id={titleId} className="font-bold text-gray-900 break-words">
+                        <Link href={localeHref(locale, `/admin/builds?edit=${suggestion.buildId}`)} className="hover:underline">
+                            {suggestion.buildTitle}
+                        </Link>
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                        {fillTemplate(text.byline, { client: suggestion.clientName, time: formatDateTime(suggestion.createdAt, locale) })}
+                    </p>
+                </div>
+                <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_TONES[suggestion.status]}`}>
+                    {text.status[suggestion.status] ?? suggestion.status}
+                </span>
+            </div>
+
+            <p className="my-3 rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-700 break-words">
+                <span className="font-bold text-gray-900">{text.reason}</span> {suggestion.reason}
+            </p>
+
+            {suggestion.status === 'outdated' && (
+                <p className="text-sm text-gray-500">
+                    {suggestion.outdatedReason ? `${suggestion.outdatedReason} ` : ''}
+                    {fillTemplate(text.askAgain, { client: suggestion.clientName })}
+                </p>
+            )}
+
+            {pending && (
+                <>
+                    {detail ? (
+                        <SuggestionDiff current={detail.current} proposed={detail.proposed} />
+                    ) : detailFailed ? (
+                        <p className="text-sm text-red-700">{text.detailFailed}</p>
+                    ) : (
+                        <p className="text-sm text-gray-500">{dict.common.loading}</p>
+                    )}
+                    {errors.length > 0 && (
+                        <Alert variant="error" className="mt-3">
+                            <p>{fillTemplate(text.invalid, { client: suggestion.clientName })}</p>
+                            <ul className="mt-1 list-disc pl-5">
+                                {errors.map(message => <li key={message}>{message}</li>)}
+                            </ul>
+                        </Alert>
+                    )}
+                    <div className="mt-3 flex justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => void reject()}
+                            disabled={busy}
+                            className="rounded-lg border border-gray-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                            {text.reject}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void approve()}
+                            disabled={busy}
+                            className="rounded-lg border border-gray-900 bg-gray-900 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                        >
+                            {text.approve}
+                        </button>
+                    </div>
+                </>
+            )}
+        </article>
+    );
+}
+
+export default function AdminSuggestionsPage() {
+    const { dict } = useDictionary();
+    const text = dict.admin.suggestions;
+    const [tab, setTab] = useState<Tab>('pending');
+    const [suggestions, setSuggestions] = useState<BuildSuggestion[]>([]);
+    const [count, setCount] = useState<number | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
+    const [notice, setNotice] = useState<{ variant: 'warning' | 'info'; message: string } | null>(null);
+    // Each load counts up, so the answer of an older one is dropped.
+    const run = useRef(0);
+
+    const load = useCallback((which: Tab) => {
+        const mine = ++run.current;
+        BuildSuggestionService.list(which === 'pending' ? 'pending' : undefined)
+            .then(list => {
+                if (mine !== run.current) return;
+                setSuggestions(which === 'pending' ? list : list.filter(s => s.status !== 'pending'));
+                setFailed(false);
+            })
+            .catch(() => { if (mine === run.current) setFailed(true); })
+            .finally(() => { if (mine === run.current) setLoading(false); });
+        BuildSuggestionService.count()
+            .then(pending => { if (mine === run.current) setCount(pending); })
+            .catch(() => { /* The tab works without the number. */ });
+    }, []);
+
+    useEffect(() => {
+        load('pending');
+        // Drops the answers that arrive after the page is gone. The ref object never changes, only its count.
+        const loads = run;
+        return () => { loads.current++; };
+    }, [load]);
+
+    // A link from the build editor names one suggestion in the address. The cards are drawn after the list
+    // loads, so the browser could not scroll to it on arrival.
+    const scrolled = useRef(false);
+    useEffect(() => {
+        if (loading || scrolled.current || !window.location.hash) return;
+        scrolled.current = true;
+        document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView?.({ block: 'start' });
+    }, [loading, suggestions]);
+
+    const show = (next: Tab) => {
+        if (next === tab) return;
+        setTab(next);
+        setNotice(null);
+        setLoading(true);
+        load(next);
+    };
+
+    const done = () => {
+        setNotice(null);
+        load(tab);
+    };
+
+    const refused = async (refusal: Refusal) => {
+        if (refusal.kind === 'decided') {
+            setNotice({ variant: 'info', message: text.decided });
+            load(tab);
+            return;
+        }
+        const { suggestion } = refusal;
+        load(tab);
+        // The reason as the suggestion now holds it, or the API's message when it cannot be read again.
+        const reason = await BuildSuggestionService.get(suggestion.id)
+            .then(found => found.suggestion.outdatedReason ?? refusal.message)
+            .catch(() => refusal.message);
+        setNotice({
+            variant: 'warning',
+            message: fillTemplate(text.outdated, { title: suggestion.buildTitle, reason, client: suggestion.clientName }).replace(/ {2,}/g, ' '),
+        });
+    };
+
+    const tabClass = (active: boolean) =>
+        `rounded-full border px-3.5 py-1 text-sm font-semibold ${active ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`;
+
+    return (
+        <div className="space-y-4">
+            <div>
+                <h2 className="font-bold text-gray-900">{text.title}</h2>
+                <p className="mt-1 text-sm text-gray-600">{text.lead}</p>
+            </div>
+
+            <div className="flex gap-2">
+                <button type="button" aria-pressed={tab === 'pending'} onClick={() => show('pending')} className={tabClass(tab === 'pending')}>
+                    {count == null ? text.tabPending : fillTemplate(text.tabPendingCount, { n: String(count) })}
+                </button>
+                <button type="button" aria-pressed={tab === 'decided'} onClick={() => show('decided')} className={tabClass(tab === 'decided')}>
+                    {text.tabDecided}
+                </button>
+            </div>
+
+            {notice && <Alert variant={notice.variant}>{notice.message}</Alert>}
+
+            {loading ? (
+                <p className="text-gray-500">{dict.common.loading}</p>
+            ) : failed ? (
+                <p className="text-red-700">{text.loadFailed}</p>
+            ) : suggestions.length === 0 ? (
+                <p className="text-gray-500">{tab === 'pending' ? text.noPending : text.noDecided}</p>
+            ) : (
+                <div className="space-y-3.5">
+                    {suggestions.map(suggestion => (
+                        <SuggestionCard key={suggestion.id} suggestion={suggestion} onDone={done} onRefused={refusal => void refused(refusal)} />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
