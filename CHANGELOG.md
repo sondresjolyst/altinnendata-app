@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.22.0...v1.23.0) (2026-12-20)
+
+
+### Features
+
+* **about:** add an Om oss page built with page sections ([#308](https://github.com/sondresjolyst/altinnendata-app/issues/308)) ([ea14f9c](https://github.com/sondresjolyst/altinnendata-app/commit/ea14f9cf53c528259d75e3931062345d919419f3))
+* **contact:** add a floating contact box ([#306](https://github.com/sondresjolyst/altinnendata-app/issues/306)) ([0e20c1e](https://github.com/sondresjolyst/altinnendata-app/commit/0e20c1e25e45a2271a3a5920d11ba25adf22dc63))
+
 ## [1.22.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.21.0...v1.22.0) (2026-12-20)
 
 
