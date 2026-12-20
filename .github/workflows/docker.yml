@@ -52,7 +52,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          NEXT_PUBLIC_API_URL: https://altinnendata-api-dev.prod.tumogroup.com/api
+          NEXT_PUBLIC_API_URL: https://api-dev.altinnendata.no/api
 
   build-and-push:
     if: inputs.tag != ''

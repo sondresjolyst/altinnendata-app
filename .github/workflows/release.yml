@@ -34,7 +34,7 @@ jobs:
     with:
       tag: dev
       environment: dev
-      api_url: https://altinnendata-api-dev.prod.tumogroup.com/api
+      api_url: https://api-dev.altinnendata.no/api
       tag_latest: false
 
   get-tag:
@@ -74,7 +74,7 @@ jobs:
     with:
       tag: ${{ needs.get-tag.outputs.tag }}
       environment: prod
-      api_url: https://altinnendata-api.prod.tumogroup.com/api
+      api_url: https://api.altinnendata.no/api
       tag_latest: true
 
   update-chart:
