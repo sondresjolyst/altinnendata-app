@@ -9,6 +9,7 @@ import type { McpConnection } from '@/services/mcpService';
 
 const dict = getDictionary('no');
 const text = dict.admin.ai;
+const plain = (value: string) => value.replaceAll('`', '');
 
 const mcp = vi.hoisted(() => ({ listConnections: vi.fn(), getServer: vi.fn(), revoke: vi.fn() }));
 const shell = vi.hoisted(() => ({ tabs: [] as { href: string; label: string }[] }));
@@ -40,14 +41,14 @@ describe('the admin AI connection page', () => {
     beforeEach(() => {
         resetTestMocks();
         Object.values(mcp).forEach(fn => fn.mockReset());
-        mcp.listConnections.mockResolvedValue([connection('a', 'Claude'), connection('b', 'Annen app', { lastUsedAt: null })]);
+        mcp.listConnections.mockResolvedValue([connection('a', 'Chat-app'), connection('b', 'Annen app', { lastUsedAt: null })]);
         mcp.getServer.mockResolvedValue({ resourceUrl: 'https://api.test/mcp', name: 'altinnendata' });
         Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     });
 
     it('shows the MCP address from the server and copies it', async () => {
         render(withLocale(<AdminAiPage />));
-        await screen.findByText('Claude');
+        await screen.findByText('Chat-app');
 
         expect(await screen.findByText('https://api.test/mcp')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: text.copy }));
@@ -57,24 +58,40 @@ describe('the admin AI connection page', () => {
 
     it('shows the six setup steps', async () => {
         render(withLocale(<AdminAiPage />));
-        await screen.findByText('Claude');
+        await screen.findByText('Chat-app');
         const steps = [text.step1, text.step2, text.step3, text.step4, text.step5, text.step6];
-        steps.forEach(step => expect(screen.getByText(step)).toBeInTheDocument());
-        expect(screen.getAllByRole('listitem').slice(0, 6).map(li => li.textContent)).toEqual(steps);
+                const items = screen.getAllByRole('listitem').slice(0, 6);
+        items.forEach((li, i) => expect(li.textContent).toContain(plain(steps[i])));
+        expect(within(items[4]).getByText('https://api.test/mcp')).toBeInTheDocument();
+    });
+
+    it('has a Claude and a Claude Code heading, three Claude Code steps and no address heading', async () => {
+        render(withLocale(<AdminAiPage />));
+        await screen.findByText('Chat-app');
+        expect(screen.getByRole('heading', { name: text.claudeHeading })).toBeInTheDocument();
+        const heading = screen.getByRole('heading', { name: text.claudeCodeHeading });
+        expect(screen.queryByRole('heading', { name: 'Adresse' })).not.toBeInTheDocument();
+        const list = heading.parentElement!.querySelector('ol')!;
+        expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+        expect(within(list).getByText(text.codeStep1)).toBeInTheDocument();
+        ['/mcp', 'altinnendata', 'Authenticate'].forEach(name => expect(within(list).getByText(name).tagName).toBe('CODE'));
+        expect(list.textContent).not.toMatch(/[«»“”`]/);
+        expect(within(list).getAllByRole('listitem')[2].textContent).toBe(plain(text.codeStep3));
+        expect(screen.queryByText(/Bruker du Claude Code/)).not.toBeInTheDocument();
     });
 
     it('shows the Claude Code command with the address and copies it', async () => {
         render(withLocale(<AdminAiPage />));
-        const command = 'claude mcp add --transport http altinnendata https://api.test/mcp';
+        const command = 'claude mcp add --scope user --transport http altinnendata https://api.test/mcp';
         expect(await screen.findByText(command)).toBeInTheDocument();
-        expect(screen.getByText(text.claudeCode)).toBeInTheDocument();
+        expect(command).toContain('--scope user');
         fireEvent.click(screen.getByRole('button', { name: text.copyCommand }));
         await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(command));
     });
 
     it('lists each app with host dates and a never-used note', async () => {
         render(withLocale(<AdminAiPage />));
-        const first = (await screen.findByText('Claude')).closest('li')!;
+        const first = (await screen.findByText('Chat-app')).closest('li')!;
         const second = screen.getByText('Annen app').closest('li')!;
 
         expect(within(first).getByText('claude.ai')).toBeInTheDocument();
@@ -106,32 +123,32 @@ describe('the admin AI connection page', () => {
     it('asks first and then removes the access and the row', async () => {
         mcp.revoke.mockResolvedValue(undefined);
         render(withLocale(<AdminAiPage />));
-        const row = (await screen.findByText('Claude')).closest('li')!;
+        const row = (await screen.findByText('Chat-app')).closest('li')!;
 
         fireEvent.click(within(row).getByRole('button', { name: text.revoke }));
         expect(mcp.revoke).not.toHaveBeenCalled();
-        const confirmText = text.revokeConfirm.replaceAll('{app}', 'Claude');
+        const confirmText = text.revokeConfirm.replaceAll('{app}', 'Chat-app');
         const dialog = screen.getByText(confirmText).closest('[data-tone="danger"]');
         expect(dialog).not.toBeNull();
 
         fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: text.revoke }));
         await waitFor(() => expect(mcp.revoke).toHaveBeenCalledWith('a'));
-        await waitFor(() => expect(screen.queryByText('Claude')).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByText('Chat-app')).not.toBeInTheDocument());
         expect(screen.getByText('Annen app')).toBeInTheDocument();
     });
 
     it('drops the row and fetches the list again without an error when the app is already gone', async () => {
         mcp.revoke.mockResolvedValue('gone');
         render(withLocale(<AdminAiPage />));
-        const row = (await screen.findByText('Claude')).closest('li')!;
+        const row = (await screen.findByText('Chat-app')).closest('li')!;
         mcp.listConnections.mockResolvedValue([connection('b', 'Annen app')]);
 
         fireEvent.click(within(row).getByRole('button', { name: text.revoke }));
-        const dialog = screen.getByText(text.revokeConfirm.replaceAll('{app}', 'Claude')).closest('[data-tone="danger"]') as HTMLElement;
+        const dialog = screen.getByText(text.revokeConfirm.replaceAll('{app}', 'Chat-app')).closest('[data-tone="danger"]') as HTMLElement;
         fireEvent.click(within(dialog).getByRole('button', { name: text.revoke }));
 
         await waitFor(() => expect(mcp.listConnections).toHaveBeenCalledTimes(2));
-        await waitFor(() => expect(screen.queryByText('Claude')).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByText('Chat-app')).not.toBeInTheDocument());
         expect(toastSpies.error).not.toHaveBeenCalled();
     });
 
@@ -145,7 +162,7 @@ describe('the admin AI connection page', () => {
     it('says so when the address cannot be copied', async () => {
         Object.assign(navigator, { clipboard: undefined });
         render(withLocale(<AdminAiPage />));
-        await screen.findByText('Claude');
+        await screen.findByText('Chat-app');
         fireEvent.click(screen.getByRole('button', { name: text.copy }));
         await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.copyFailed));
     });
@@ -153,7 +170,7 @@ describe('the admin AI connection page', () => {
     it('shows a dash and has nothing to copy when the address cannot be loaded', async () => {
         mcp.getServer.mockRejectedValue(new Error('offline'));
         render(withLocale(<AdminAiPage />));
-        await screen.findByText('Claude');
+        await screen.findByText('Chat-app');
         expect(screen.getAllByText('-')).toHaveLength(2);
         expect(screen.getByRole('button', { name: text.copy })).toBeDisabled();
         expect(screen.getByRole('button', { name: text.copyCommand })).toBeDisabled();
@@ -162,14 +179,14 @@ describe('the admin AI connection page', () => {
     it('keeps the row and shows an error when the removal fails', async () => {
         mcp.revoke.mockRejectedValue(new Error('409'));
         render(withLocale(<AdminAiPage />));
-        const row = (await screen.findByText('Claude')).closest('li')!;
+        const row = (await screen.findByText('Chat-app')).closest('li')!;
 
         fireEvent.click(within(row).getByRole('button', { name: text.revoke }));
-        const dialog = screen.getByText(text.revokeConfirm.replaceAll('{app}', 'Claude')).closest('[data-tone="danger"]') as HTMLElement;
+        const dialog = screen.getByText(text.revokeConfirm.replaceAll('{app}', 'Chat-app')).closest('[data-tone="danger"]') as HTMLElement;
         fireEvent.click(within(dialog).getByRole('button', { name: text.revoke }));
 
         await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith('Kunne ikke fjerne tilgangen. Prøv igjen.'));
-        expect(screen.getByText('Claude')).toBeInTheDocument();
+        expect(screen.getByText('Chat-app')).toBeInTheDocument();
     });
 
     it('has an admin tab', () => {

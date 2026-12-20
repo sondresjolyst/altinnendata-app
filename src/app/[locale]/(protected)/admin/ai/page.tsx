@@ -9,6 +9,13 @@ import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDate } from '@/lib/format';
 import Danger from '@/components/admin/Danger';
 
+const codeClass = 'rounded bg-gray-100 px-1 text-gray-900';
+
+// Words between backticks are button or menu names, shown as inline code.
+function marked(value: string) {
+    return value.split('`').map((part, i) => i % 2 === 1 ? <code key={i} className={codeClass}>{part}</code> : part);
+}
+
 export default function AdminAiPage() {
     const { locale, dict } = useDictionary();
     const text = dict.admin.ai;
@@ -20,7 +27,7 @@ export default function AdminAiPage() {
     const [busy, setBusy] = useState(false);
     // Null while loading and when the server cannot be asked.
     const [address, setAddress] = useState<string | null>(null);
-    const command = address ? `claude mcp add --transport http altinnendata ${address}` : null;
+    const command = address ? `claude mcp add --scope user --transport http altinnendata ${address}` : null;
 
     const load = useCallback(() => {
         return McpService.listConnections()
@@ -74,42 +81,58 @@ export default function AdminAiPage() {
 
     return (
         <div className="space-y-8">
-            <section className="space-y-3">
-                <h2 className="font-bold text-gray-900">{text.address}</h2>
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
-                    <code className="min-w-0 break-all text-sm text-gray-900">{address ?? '-'}</code>
-                    <button
-                        disabled={!address}
-                        type="button"
-                        onClick={() => void copy(address)}
-                        aria-label={text.copy}
-                        className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
-                    >
-                        {dict.admin.shop.copyShort}
-                    </button>
-                </div>
-                <ol className="list-decimal space-y-1 pl-6 text-sm text-gray-700">
-                    <li>{text.step1}</li>
-                    <li>{text.step2}</li>
-                    <li>{text.step3}</li>
-                    <li>{text.step4}</li>
-                    <li>{text.step5}</li>
-                    <li>{text.step6}</li>
-                </ol>
-                <p className="pt-2 text-sm text-gray-700">{text.claudeCode}</p>
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
-                    <code className="min-w-0 break-all text-sm text-gray-900">{command ?? '-'}</code>
-                    <button
-                        disabled={!command}
-                        type="button"
-                        onClick={() => void copy(command)}
-                        aria-label={text.copyCommand}
-                        className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
-                    >
-                        {dict.admin.shop.copyShort}
-                    </button>
-                </div>
-            </section>
+            <div className="grid gap-8 lg:grid-cols-2">
+                <section className="space-y-3">
+                    <h2 className="font-bold text-gray-900">{text.claudeHeading}</h2>
+                    <ol className="list-decimal space-y-2 rounded-2xl border border-gray-200 py-4 pl-10 pr-4 text-sm text-gray-700">
+                        <li>{marked(text.step1)}</li>
+                        <li>{marked(text.step2)}</li>
+                        <li>{marked(text.step3)}</li>
+                        <li>{marked(text.step4)}</li>
+                        <li className="space-y-2">
+                            <p>{marked(text.step5)}</p>
+                            <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
+                                <code className="min-w-0 break-all text-sm text-gray-900">{address ?? '-'}</code>
+                                <button
+                                    disabled={!address}
+                                    type="button"
+                                    onClick={() => void copy(address)}
+                                    aria-label={text.copy}
+                                    className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
+                                >
+                                    {dict.admin.shop.copyShort}
+                                </button>
+                            </div>
+                        </li>
+                        <li>{marked(text.step6)}</li>
+                    </ol>
+                </section>
+
+                <section className="space-y-3">
+                    <h2 className="font-bold text-gray-900">{text.claudeCodeHeading}</h2>
+                    <ol className="list-decimal space-y-2 rounded-2xl border border-gray-200 py-4 pl-10 pr-4 text-sm text-gray-700">
+                        <li className="space-y-2">
+                            <p>{text.codeStep1}</p>
+                            <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
+                                <code className="min-w-0 break-all text-sm text-gray-900">{command ?? '-'}</code>
+                                <button
+                                    disabled={!command}
+                                    type="button"
+                                    onClick={() => void copy(command)}
+                                    aria-label={text.copyCommand}
+                                    className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
+                                >
+                                    {dict.admin.shop.copyShort}
+                                </button>
+                            </div>
+                        </li>
+                        <li>
+                            {marked(text.codeStep2)}
+                        </li>
+                        <li>{marked(text.codeStep3)}</li>
+                    </ol>
+                </section>
+            </div>
 
             <section className="space-y-3">
                 <h2 className="font-bold text-gray-900">{text.connections}</h2>
