@@ -6,11 +6,12 @@ export type { TranslatableFields };
 // The most texts /api/translate/texts takes in one request.
 const MAX_TEXTS = 40;
 
-async function post<T>(url: string, body: unknown): Promise<T> {
+async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
     const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        signal,
     });
 
     if (!response.ok) {
@@ -23,11 +24,13 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 
 const TranslationService = {
     /** Translates each text, in requests of at most {@link MAX_TEXTS}, and answers in the same order. */
-    translateTexts: async (texts: string[], from: Locale, to: Locale): Promise<string[]> => {
+    translateTexts: async (texts: string[], from: Locale, to: Locale, signal?: AbortSignal): Promise<string[]> => {
         const translated: string[] = [];
         for (let start = 0; start < texts.length; start += MAX_TEXTS) {
             const chunk = texts.slice(start, start + MAX_TEXTS);
-            translated.push(...(await post<{ texts: string[] }>('/api/translate/texts', { texts: chunk, from, to })).texts);
+            const body = await post<{ texts?: unknown }>('/api/translate/texts', { texts: chunk, from, to }, signal);
+            if (!Array.isArray(body.texts)) throw new Error('Translation failed (no texts in the answer)');
+            translated.push(...(body.texts as string[]));
         }
         return translated;
     },
