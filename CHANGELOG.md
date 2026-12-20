@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.22.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.21.0...v1.22.0) (2026-12-20)
+
+
+### Features
+
+* **admin:** add a Claude Code guide next to the Claude steps on the AI page ([#305](https://github.com/sondresjolyst/altinnendata-app/issues/305)) ([7b98ce1](https://github.com/sondresjolyst/altinnendata-app/commit/7b98ce1cd5a6eb9074e5ceae192f9343546ce559))
+* **admin:** show the MCP address from the server and add Claude Code setup to the AI page ([#303](https://github.com/sondresjolyst/altinnendata-app/issues/303)) ([2c00d32](https://github.com/sondresjolyst/altinnendata-app/commit/2c00d32cb15331bbf3c5b3b10fe593af53a9f52a))
+
 ## [1.21.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.20.0...v1.21.0) (2026-12-20)
 
 
