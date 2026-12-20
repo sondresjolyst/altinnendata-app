@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { defaultEmailStatsPanelStrings } from '@sjolystinnovation/app-kit/admin';
 import { nbEmailStatsPanelStrings as nb } from '@sjolystinnovation/app-kit/locales/nb';
 import AdminStatsPage from '@/app/[locale]/(protected)/admin/stats/page';
@@ -9,9 +9,11 @@ import type { Locale } from '@/i18n/config';
 
 const admin = vi.hoisted(() => ({ getStats: vi.fn(), getStatsHistory: vi.fn() }));
 const email = vi.hoisted(() => ({ get: vi.fn() }));
+const settings = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 vi.mock('@/services/adminService', () => ({ default: admin, EmailStatsService: email }));
+vi.mock('@/services/settingsService', () => ({ default: settings }));
 vi.mock('@/components/shop/VatThresholdPanel', () => ({ default: () => <section data-testid="vat-panel" /> }));
 
 const stats = {
@@ -33,6 +35,7 @@ describe('admin stats page', () => {
         admin.getStats.mockReset().mockResolvedValue(stats);
         admin.getStatsHistory.mockReset().mockResolvedValue([]);
         email.get.mockReset();
+        settings.get.mockReset().mockResolvedValue({ vatRegistered: false });
     });
 
     it.each([
@@ -83,5 +86,30 @@ describe('admin stats page', () => {
 
         expect(await screen.findByText(getDictionary('no').admin.revenue)).toBeInTheDocument();
         expect(screen.queryByText('Innbetalt med Vipps')).not.toBeInTheDocument();
+    });
+
+    it('shows the VAT threshold panel while the business is not VAT registered', async () => {
+        email.get.mockResolvedValue({ days: 30, requests: 0, delivered: 0, hardBounces: 0, softBounces: 0, spamReports: 0, blocked: 0, invalid: 0 });
+        renderPage('no');
+
+        expect(await screen.findByTestId('vat-panel')).toBeInTheDocument();
+    });
+
+    it('hides the VAT threshold panel once the business is VAT registered', async () => {
+        settings.get.mockResolvedValue({ vatRegistered: true });
+        email.get.mockResolvedValue({ days: 30, requests: 0, delivered: 0, hardBounces: 0, softBounces: 0, spamReports: 0, blocked: 0, invalid: 0 });
+        renderPage('no');
+
+        await waitFor(() => expect(settings.get).toHaveBeenCalled());
+        expect(await screen.findByText(getDictionary('no').admin.revenue)).toBeInTheDocument();
+        expect(screen.queryByTestId('vat-panel')).not.toBeInTheDocument();
+    });
+
+    it('shows the VAT threshold panel when the settings cannot load', async () => {
+        settings.get.mockRejectedValue(new Error('Bad gateway'));
+        email.get.mockResolvedValue({ days: 30, requests: 0, delivered: 0, hardBounces: 0, softBounces: 0, spamReports: 0, blocked: 0, invalid: 0 });
+        renderPage('no');
+
+        expect(await screen.findByTestId('vat-panel')).toBeInTheDocument();
     });
 });
