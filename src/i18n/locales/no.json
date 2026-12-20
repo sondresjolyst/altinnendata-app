@@ -8,6 +8,7 @@
     "builds": "Datamaskiner",
     "articles": "Artikler",
     "faq": "Spørsmål og svar",
+    "about": "Om oss",
     "contact": "Kontakt",
     "admin": "Admin",
     "signIn": "Logg inn",
@@ -16,6 +17,10 @@
     "closeMenu": "Lukk meny",
     "language": "Språk",
     "skipToContent": "Hopp til innholdet"
+  },
+  "about": {
+    "title": "Om oss",
+    "description": "Hvem vi er, og hvordan vi bygger og installerer stasjonære PC-er."
   },
   "common": {
     "loading": "Laster…",
@@ -406,6 +411,7 @@
     },
     "components": "Komponenter",
     "content": "Forside",
+    "about": "Om oss",
     "legal": "Juridiske sider",
     "users": "Brukere",
     "settings": "Innstillinger",
@@ -505,6 +511,7 @@
     "manufacturers": "Produsenter",
     "parts": "Deler",
     "cardContent": "Sett sammen forsiden av seksjoner, per språk.",
+    "cardAbout": "Sett sammen Om oss-siden av seksjoner, per språk.",
     "cardBuilds": "Opprett, rediger og publiser datamaskiner.",
     "cardComponents": "Kategorier, produsenter og deler.",
     "cardLegal": "Vilkår, personvern og informasjonskapsler.",
@@ -520,6 +527,8 @@
     "draftTag": "utkast",
     "frontPageSaved": "Forsiden er lagret",
     "frontPageSaveFailed": "Kunne ikke lagre",
+    "aboutSaved": "Om oss-siden er lagret",
+    "sectionsLoadFailed": "Kunne ikke laste seksjonene for dette språket. Last siden på nytt før du lagrer.",
     "reset": "Tilbakestill",
     "perLanguageHint": "Hvert språk lagres for seg. Lagre etter at du har endret en fane.",
     "notFilled": "Ikke fylt ut",
@@ -852,9 +861,13 @@
     "sourceBuilds": "Publiserte datamaskiner (live)",
     "sourceParts": "Deler i katalogen (live)",
     "backgroundImage": "Bakgrunnsbilde",
-    "backgroundHint": "Uten bilde brukes standardbildet."
+    "backgroundHint": "Uten bilde brukes standardbildet.",
+    "faqQuestions": "Spørsmål som vises",
+    "faqHint": "Kryss av spørsmålene du vil vise. Krysser du ikke av noen, vises alle publiserte spørsmål i samme rekkefølge som på siden Spørsmål og svar.",
+    "faqManage": "Rediger spørsmålene"
   },
   "sectionTypes": {
-    "feed": "Datamaskiner"
+    "feed": "Datamaskiner",
+    "faq": "Spørsmål"
   }
 }

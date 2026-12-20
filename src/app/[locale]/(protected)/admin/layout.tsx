@@ -12,6 +12,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const tabs = [
         { href: localeHref(locale, '/admin'), label: dict.admin.dashboard },
         { href: localeHref(locale, '/admin/content'), label: dict.admin.content },
+        { href: localeHref(locale, '/admin/about'), label: dict.admin.about },
         { href: localeHref(locale, '/admin/builds'), label: dict.admin.builds },
         { href: localeHref(locale, '/admin/articles'), label: dict.admin.articles },
         { href: localeHref(locale, '/admin/faq'), label: dict.admin.faq.title },

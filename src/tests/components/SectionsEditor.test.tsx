@@ -34,6 +34,9 @@ function Harness({ initial, locale = 'en' }: { initial: Section[]; locale?: Loca
     );
 }
 
+const image = (layout: 'left' | 'standard', heading?: string) =>
+    ({ ...base, id: 's4', type: 'image', imageId: null, alt: '', caption: '', layout, text: '', ...(heading == null ? {} : { heading }) }) as Section;
+
 describe('SectionsEditor', () => {
     beforeEach(() => {
         upload.mockReset();
@@ -87,5 +90,22 @@ describe('SectionsEditor', () => {
         expect(sectionsEditorStrings('en')).toEqual(defaultSectionsEditorStrings);
         expect(sectionsEditorStrings('en').remove).toBe('Delete section');
         expect(sectionsEditorStrings('en').removeImage).toBe('Remove');
+    });
+
+    it('edits the heading of an image beside a text', () => {
+        render(<Harness initial={[image('left', 'Hvem står bak')]} />);
+        fireEvent.change(screen.getByDisplayValue('Hvem står bak'), { target: { value: 'Om meg' } });
+        expect(latest[0]).toMatchObject({ heading: 'Om meg', layout: 'left' });
+    });
+
+    it('edits an image section saved before the heading existed', () => {
+        render(<Harness initial={[image('left')]} locale="no" />);
+        fireEvent.change(screen.getByLabelText(nbSectionsEditorStrings.heading), { target: { value: 'Hvem står bak' } });
+        expect(latest[0]).toMatchObject({ heading: 'Hvem står bak' });
+    });
+
+    it('offers no heading for an image without a text beside it', () => {
+        render(<Harness initial={[image('standard')]} locale="no" />);
+        expect(screen.queryByLabelText(nbSectionsEditorStrings.heading)).not.toBeInTheDocument();
     });
 });

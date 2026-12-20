@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CpuChipIcon, Cog6ToothIcon, DocumentTextIcon, QuestionMarkCircleIcon, Squares2X2Icon, PresentationChartLineIcon, CheckBadgeIcon, TagIcon, UsersIcon, ScaleIcon, WrenchScrewdriverIcon, ShoppingBagIcon, ChatBubbleLeftRightIcon, SparklesIcon, ClockIcon } from '@heroicons/react/24/outline';
+import { CpuChipIcon, Cog6ToothIcon, DocumentTextIcon, QuestionMarkCircleIcon, Squares2X2Icon, PresentationChartLineIcon, CheckBadgeIcon, TagIcon, UsersIcon, ScaleIcon, WrenchScrewdriverIcon, ShoppingBagIcon, ChatBubbleLeftRightIcon, SparklesIcon, ClockIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { localeHref } from '@/i18n/config';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
@@ -32,6 +32,7 @@ export default function AdminOverview() {
 
     const cards: { href: string, icon: typeof CpuChipIcon, title: string, text: string, badge?: string, badgeTone?: 'gray' }[] = [
         { href: '/admin/content', icon: Squares2X2Icon, title: dict.admin.content, text: dict.admin.cardContent },
+        { href: '/admin/about', icon: UserGroupIcon, title: dict.admin.about, text: dict.admin.cardAbout },
         { href: '/admin/builds', icon: CpuChipIcon, title: dict.admin.builds, text: dict.admin.cardBuilds },
         { href: '/admin/articles', icon: DocumentTextIcon, title: dict.admin.articles, text: dict.admin.articlesForm.card, badge: articleCount != null ? fillTemplate(dict.admin.articlesForm.cardCount, { n: String(articleCount) }) : undefined, badgeTone: 'gray' },
         { href: '/admin/faq', icon: QuestionMarkCircleIcon, title: dict.admin.faq.title, text: dict.admin.faq.card, badge: faqCount != null ? fillTemplate(dict.admin.articlesForm.cardCount, { n: String(faqCount) }) : undefined, badgeTone: 'gray' },

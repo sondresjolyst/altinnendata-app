@@ -20,6 +20,10 @@ vi.mock('@/components/StatsBand', () => ({
     default: ({ section, locale }: { section: { heading: string }; locale: string }) => <div data-testid="stats" data-locale={locale}>{section.heading}</div>,
 }));
 
+vi.mock('@/components/FaqSection', () => ({
+    default: ({ section, locale }: { section: { heading: string }; locale: string }) => <div data-testid="faq" data-locale={locale}>{section.heading}</div>,
+}));
+
 const base = { id: 's1', visible: true };
 
 describe('SectionRenderer', () => {
@@ -76,10 +80,58 @@ describe('SectionRenderer', () => {
         expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute('href', '/en/builds');
     });
 
-    it('renders the text body in the app text style', () => {
+    it('renders the text body at the reading size of the FAQ answers', () => {
         const section: Section = { ...base, type: 'text', heading: 'About', body: 'Hello **there**' };
         render(<SectionRenderer section={section} locale="no" />);
-        expect(screen.getByText('there').closest('div.space-y-4')).toHaveClass('space-y-4', 'text-sm', 'text-gray-700');
+        const body = screen.getByText('there').closest('div.space-y-4');
+        expect(body).toHaveClass('space-y-4', 'text-gray-700', 'leading-relaxed');
+        expect(body).not.toHaveClass('text-sm');
+    });
+
+    it('centres the feature card in the column of the text sections', () => {
+        const section: Section = { ...base, type: 'feature', heading: 'Derfor', text: '', bullets: ['En', '', 'To'] };
+        const { container } = render(<SectionRenderer section={section} locale="no" />);
+        expect(container.querySelector('section')).toHaveClass('max-w-3xl', 'mx-auto');
+        expect(screen.getByRole('heading', { level: 2, name: 'Derfor' })).toBeInTheDocument();
+        expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['En', 'To']);
+        expect(container.querySelector('ul')?.parentElement).not.toHaveClass('sm:max-w-md');
+    });
+
+    it.each(['left', 'right'] as const)('puts the heading right above the text beside a capped image, in the column of the other sections (%s)', layout => {
+        const section: Section = { ...base, type: 'image', imageId: 'pic', alt: 'Portrett', caption: '', layout, heading: 'Hvem står bak', text: 'Tekst' };
+        const { container } = render(<SectionRenderer section={section} locale="no" imageDimensions={{ pic: { width: 900, height: 1100 } }} />);
+
+        expect(container.querySelector('section')).toHaveClass('max-w-3xl', 'mx-auto');
+        const img = screen.getByAltText('Portrett');
+        expect(img).toHaveClass('sm:max-h-[560px]', 'sm:w-auto', 'h-auto');
+        expect(img).toHaveAttribute('width', '900');
+        expect(img.classList.contains('sm:order-2')).toBe(layout === 'right');
+
+        const heading = screen.getByRole('heading', { level: 2, name: 'Hvem står bak' });
+        expect(heading).toHaveClass('text-2xl', 'font-bold');
+        expect(heading.nextElementSibling).toHaveTextContent('Tekst');
+    });
+
+    it('renders an image section saved before the heading existed', () => {
+        const section = { ...base, type: 'image', imageId: 'pic', alt: 'Portrett', caption: '', layout: 'left', text: 'Tekst' } as Section;
+        render(<SectionRenderer section={section} locale="no" />);
+
+        expect(screen.getByAltText('Portrett')).toBeInTheDocument();
+        expect(screen.getByText('Tekst')).toBeInTheDocument();
+        expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    });
+
+    it('leaves the heading out of the layouts without a text beside the image', () => {
+        const section: Section = { ...base, type: 'image', imageId: 'pic', alt: 'Bilde', caption: 'Bildetekst', layout: 'standard', heading: 'Skjult', text: '' };
+        render(<SectionRenderer section={section} locale="no" />);
+
+        expect(screen.queryByText('Skjult')).not.toBeInTheDocument();
+    });
+
+    it('renders nothing for an image section without an image', () => {
+        const section: Section = { ...base, type: 'image', imageId: null, alt: '', caption: '', layout: 'left', text: 'Tekst' };
+        const { container } = render(<SectionRenderer section={section} locale="no" />);
+        expect(container).toBeEmptyDOMElement();
     });
 
     it('renders the contact section as the scroll target with the form', () => {
@@ -122,8 +174,8 @@ describe('SectionRenderer', () => {
         expect(img).toHaveAttribute('height', '600');
     });
 
-    // The article column must not leak onto the front page. These pin the front page layout.
-    it('keeps the front page text and image layouts as they are', () => {
+    // The pages built from sections share one renderer map, separate from the article renderer. These pin its text and image styles.
+    it('pins the shared text and image styles of pages built from sections', () => {
         const textSection: Section = { ...base, type: 'text', heading: 'Om oss', body: 'Brødtekst' };
         const { container: textView } = render(<SectionRenderer section={textSection} locale="no" />);
         expect(textView.innerHTML).toMatchSnapshot();
@@ -139,5 +191,13 @@ describe('SectionRenderer', () => {
         const section: Section = { ...base, visible: false, type: 'text', heading: 'Hidden', body: '' };
         const { container } = render(<SectionRenderer section={section} locale="no" />);
         expect(container).toBeEmptyDOMElement();
+    });
+
+    it('renders the FAQ section in the page locale', () => {
+        const section: Section = { ...base, type: 'faq', heading: 'Spørsmål og svar', text: '', itemIds: [] };
+        render(<SectionRenderer section={section} locale="en" />);
+
+        expect(screen.getByTestId('faq')).toHaveAttribute('data-locale', 'en');
+        expect(screen.getByTestId('faq')).toHaveTextContent('Spørsmål og svar');
     });
 });

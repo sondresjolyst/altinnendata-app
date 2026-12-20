@@ -6,13 +6,15 @@ const revalidateTargets = defineRevalidateTargets({
     locales: LOCALES,
     targets: {
         home: { pages: [''] },
+        about: { pages: ['/about'], root: ['/sitemap.xml'] },
         // Builds appear on the front page too, through featured builds and the stats band.
         builds: { pages: ['', '/builds', '/builds/[slug]'], root: ['/sitemap.xml'] },
         // The buy button and the checkout page read the shop settings.
         shop: { pages: ['/builds/[slug]', '/builds/[slug]/buy'] },
         articles: { pages: ['/articles', '/articles/[slug]'], root: ['/sitemap.xml'] },
         // The build pages link to the FAQ item that explains "Nesten Ny" only while it is published.
-        faq: { pages: ['/faq', '/builds/[slug]'], root: ['/sitemap.xml'] },
+        // The front page and the about page can hold a section of questions.
+        faq: { pages: ['', '/about', '/faq', '/builds/[slug]'], root: ['/sitemap.xml'] },
         legal: { pages: ['/terms', '/privacy', '/cookies'], root: ['/sitemap.xml'] },
         // Every page renders branding through the layout, and so does /icon: the tag reaches them all.
         branding: {},

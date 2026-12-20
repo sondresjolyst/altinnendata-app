@@ -4,6 +4,8 @@ import {
     FeedSectionEditor,
     HeroSectionEditor,
     ImagePicker,
+    ImageSectionEditor,
+    SectionField,
     SectionsEditor as BaseSectionsEditor,
     StatsSectionEditor,
     type SectionEditorProps,
@@ -16,7 +18,8 @@ import { nbSectionTypeLabels, nbSectionsEditorStrings } from '@sjolystinnovation
 import ImageService from '@/services/imageService';
 import type { Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
-import { createSection, type FeedAvailability, type FeedSection, type HeroSection, type Section, type SectionType, type StatSource, type StatsSection } from '@/types/content';
+import FaqSectionEditor from './FaqSectionEditor';
+import { createSection, PAGE_SECTION_TYPES, type FeedAvailability, type FeedSection, type HeroSection, type ImageSection, type Section, type SectionType, type StatSource, type StatsSection } from '@/types/content';
 
 export const sectionImages: SectionImages = { upload: file => ImageService.upload(file) };
 
@@ -44,6 +47,18 @@ function HeroEditor(props: SectionEditorProps<HeroSection>) {
                 </div>
             }
         />
+    );
+}
+
+/** The shared image editor, with a heading for the layouts that put a text beside the image. */
+function ImageEditor(props: SectionEditorProps<ImageSection>) {
+    const { section, patch, strings } = props;
+    const besideText = section.layout === 'left' || section.layout === 'right';
+    return (
+        <div className="space-y-4">
+            {besideText && <SectionField label={strings.heading} value={section.heading ?? ''} onChange={heading => patch({ heading })} />}
+            <ImageSectionEditor {...props} />
+        </div>
     );
 }
 
@@ -82,17 +97,18 @@ function StatsEditor(props: SectionEditorProps<StatsSection>) {
     );
 }
 
-const editors: SectionEditors<Section> = { hero: HeroEditor, feed: FeedEditor, stats: StatsEditor };
+const editors: SectionEditors<Section> = { hero: HeroEditor, feed: FeedEditor, stats: StatsEditor, image: ImageEditor, faq: FaqSectionEditor };
 
 export default function SectionsEditor({
     sections,
     onChange,
-    types,
+    types = PAGE_SECTION_TYPES,
     editors: overrides,
 }: {
     sections: Section[];
     onChange: (sections: Section[]) => void;
-    types?: SectionType[];
+    /** The types the add list offers. Defaults to every type a page can hold. */
+    types?: readonly SectionType[];
     /** Editors that replace this app's own for the same type, such as the article editor's. */
     editors?: SectionEditors<Section>;
 }) {
@@ -106,8 +122,8 @@ export default function SectionsEditor({
             editors={overrides ? { ...editors, ...overrides } : editors}
             images={sectionImages}
             strings={sectionsEditorStrings(locale)}
-            // The feed lists this app's computers.
-            typeLabels={{ ...(locale === 'no' ? nbSectionTypeLabels : undefined), feed: dict.sectionTypes.feed }}
+            // The feed lists this app's computers, and faq is this app's own type.
+            typeLabels={{ ...(locale === 'no' ? nbSectionTypeLabels : undefined), feed: dict.sectionTypes.feed, faq: dict.sectionTypes.faq }}
         />
     );
 }

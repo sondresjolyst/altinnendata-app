@@ -1,16 +1,20 @@
 import { Suspense } from 'react';
+import { CheckIcon } from '@heroicons/react/24/outline';
 import { ContentImage } from '@sjolystinnovation/app-kit/ui';
 import {
     SectionRenderer as BaseSectionRenderer,
     createContactRenderer,
+    createImageRenderer,
+    type FeatureSection,
     type SectionRenderFn,
     type SectionRenderers,
 } from '@sjolystinnovation/app-kit/sections';
 import type { ImageDimensionsMap } from '@/services/imageService';
-import type { HeroSection, Section } from '@/types/content';
+import type { HeroSection, ImageSection, Section } from '@/types/content';
 import FeaturedBuilds from './FeaturedBuilds';
 import ContactForm from './ContactForm';
 import StatsBand from './StatsBand';
+import FaqSection from './FaqSection';
 import { textRenderer as text } from './sectionText';
 import { localeHref, type Locale } from '@/i18n/config';
 
@@ -49,6 +53,59 @@ const hero: SectionRenderFn<HeroSection> = (section, { href, Link }) => (
     </section>
 );
 
+// The card fills the same column as the text and the questions, so the sections line up.
+const feature: SectionRenderFn<FeatureSection> = section => (
+    <section className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+        {section.heading && <h2 className="text-2xl font-bold text-gray-900 mb-6 break-words">{section.heading}</h2>}
+        <div className="rounded-2xl border border-gray-200 p-6">
+            {section.text && <p className="text-gray-600 wrap-anywhere">{section.text}</p>}
+            <ul className="mt-4 first:mt-0 space-y-2">
+                {section.bullets.filter(Boolean).map((item, i) => (
+                    <li key={i} className="flex items-start gap-2 text-gray-700 wrap-anywhere">
+                        <CheckIcon className="h-5 w-5 mt-0.5 text-gray-900 shrink-0" />
+                        {item}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    </section>
+);
+
+const sharedImage = createImageRenderer();
+
+/**
+ * Beside a text, the photo and the text share the column of the other sections. The heading sits
+ * right above the text, and the photo keeps its ratio up to 560px tall. Every other layout is the
+ * shared one.
+ */
+const image: SectionRenderFn<ImageSection> = (section, context) => {
+    if (section.imageId == null || (section.layout !== 'left' && section.layout !== 'right')) return sharedImage(section, context);
+    const { Image, imageDimensions } = context;
+    const size = imageDimensions[section.imageId];
+    // Sections saved before the heading existed have none.
+    const heading = section.heading ?? '';
+    return (
+        <section className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+            <div className="grid sm:grid-cols-2 gap-8 items-center">
+                <Image
+                    imageId={section.imageId}
+                    alt={section.alt}
+                    sizes="(max-width: 640px) 100vw, 360px"
+                    width={size?.width}
+                    height={size?.height}
+                    className={`w-full h-auto rounded-2xl sm:max-h-[560px] sm:w-auto sm:max-w-full sm:justify-self-center ${section.layout === 'right' ? 'sm:order-2' : ''}`.trim()}
+                />
+                {(heading || section.text) && (
+                    <div className="min-w-0">
+                        {heading && <h2 className="text-2xl font-bold text-gray-900 mb-4 break-words">{heading}</h2>}
+                        {section.text && <p className="text-gray-700 leading-relaxed whitespace-pre-line wrap-anywhere">{section.text}</p>}
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+};
+
 const contact = createContactRenderer({
     className: 'scroll-mt-20 bg-gray-50 border-t border-gray-200',
     form: (
@@ -62,9 +119,12 @@ function renderers(locale: Locale): SectionRenderers<Section> {
     return {
         hero,
         text,
+        feature,
+        image,
         contact,
         feed: section => <FeaturedBuilds locale={locale} heading={section.heading} limit={section.limit} availability={section.availability ?? 'all'} />,
         stats: section => <StatsBand section={section} locale={locale} />,
+        faq: section => <FaqSection section={section} locale={locale} />,
     };
 }
 

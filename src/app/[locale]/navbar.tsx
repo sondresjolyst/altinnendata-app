@@ -28,6 +28,7 @@ export default function Navbar() {
         { href: href('/builds'), label: dict.nav.builds },
         { href: href('/articles'), label: dict.nav.articles },
         { href: href('/faq'), label: dict.nav.faq },
+        { href: href('/about'), label: dict.nav.about },
         { href: href('/contact'), label: dict.nav.contact },
         ...(isAdmin ? [{ href: href('/admin'), label: dict.nav.admin }] : []),
     ];
