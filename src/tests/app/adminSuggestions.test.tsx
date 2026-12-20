@@ -162,6 +162,22 @@ describe('the Forslag page', () => {
         expect(service.approve).toHaveBeenCalledTimes(1);
     });
 
+    it('turns the buttons back on when the card is still there after the reload', async () => {
+        service.approve.mockRejectedValue(await refused(409, { code: 'suggestionDecided', message: 'Forslaget er allerede behandlet.' }));
+        view();
+        await screen.findByText('13 490 kr');
+        let finish: (list: BuildSuggestion[]) => void = () => {};
+        service.list.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+
+        fireEvent.click(screen.getByRole('button', { name: text.approve }));
+        await waitFor(() => expect(service.list).toHaveBeenCalledTimes(2));
+        expect(screen.getByRole('button', { name: text.approve })).toBeDisabled();
+
+        finish([suggestion()]);
+        await waitFor(() => expect(screen.getByRole('button', { name: text.approve })).toBeEnabled());
+        expect(screen.getByRole('button', { name: text.reject })).toBeEnabled();
+    });
+
     it('turns the buttons back on after a failure', async () => {
         service.approve.mockRejectedValue(new Error('Failed'));
         view();

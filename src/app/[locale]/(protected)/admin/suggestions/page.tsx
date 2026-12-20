@@ -30,8 +30,9 @@ type Refusal = { kind: 'outdated'; suggestion: BuildSuggestion; message: string 
 
 function SuggestionCard({ suggestion, onDone, onRefused }: {
     suggestion: BuildSuggestion;
-    onDone: () => void;
-    onRefused: (refusal: Refusal) => void;
+    /** Reloads the list. Settles when the reload has finished, whether it worked or not. */
+    onDone: () => Promise<void>;
+    onRefused: (refusal: Refusal) => Promise<void>;
 }) {
     const { locale, dict } = useDictionary();
     const text = dict.admin.suggestions;
@@ -51,29 +52,32 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         return () => { current = false; };
     }, [pending, suggestion.id]);
 
-    /** Handles a refusal both actions share. False when it is not one of them. */
+    /** Handles a refusal both actions share, giving its reload. Null when it is not one of them. */
     const refused = (err: unknown) => {
         const code = apiErrorCode(err);
         if (code === 'suggestionOutdated') {
-            onRefused({ kind: 'outdated', suggestion, message: err instanceof Error ? err.message : '' });
-            return true;
+            return onRefused({ kind: 'outdated', suggestion, message: err instanceof Error ? err.message : '' });
         }
         if (code === 'suggestionDecided') {
-            onRefused({ kind: 'decided' });
-            return true;
+            return onRefused({ kind: 'decided' });
         }
-        return false;
+        return null;
     };
 
-    // After a decision, or a refusal that decided the suggestion, the buttons stay off. The reload that
-    // follows takes the card away, and a second click in the meantime would only be refused.
+    // After a decision, or a refusal that decided the suggestion, the buttons stay off until the reload has
+    // finished. It normally takes the card away. A card still there after it gets working buttons again.
     const approve = async () => {
         setBusy(true);
         setErrors([]);
         try {
             await BuildSuggestionService.approve(suggestion.id);
         } catch (err) {
-            if (refused(err)) return;
+            const reload = refused(err);
+            if (reload) {
+                await reload;
+                setBusy(false);
+                return;
+            }
             setBusy(false);
             const fieldErrors = apiFieldErrors(err);
             if (fieldErrors) setErrors([...new Set(Object.values(fieldErrors).flat())]);
@@ -81,7 +85,8 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
             return;
         }
         toast.success(text.approved);
-        onDone();
+        await onDone();
+        setBusy(false);
     };
 
     const reject = async () => {
@@ -90,13 +95,19 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         try {
             await BuildSuggestionService.reject(suggestion.id);
         } catch (err) {
-            if (refused(err)) return;
+            const reload = refused(err);
+            if (reload) {
+                await reload;
+                setBusy(false);
+                return;
+            }
             setBusy(false);
             toast.error(text.rejectFailed);
             return;
         }
         toast.success(text.rejected);
-        onDone();
+        await onDone();
+        setBusy(false);
     };
 
     const titleId = `suggestion-${suggestion.id}-title`;
@@ -183,9 +194,12 @@ export default function AdminSuggestionsPage() {
     // Each load counts up, so the answer of an older one is dropped.
     const run = useRef(0);
 
-    const load = useCallback((which: Tab) => {
+    const load = useCallback((which: Tab): Promise<void> => {
         const mine = ++run.current;
-        BuildSuggestionService.list(which === 'pending' ? 'pending' : undefined)
+        BuildSuggestionService.count()
+            .then(pending => { if (mine === run.current) setCount(pending); })
+            .catch(() => { /* The tab works without the number. */ });
+        return BuildSuggestionService.list(which === 'pending' ? 'pending' : undefined)
             .then(list => {
                 if (mine !== run.current) return;
                 setSuggestions(which === 'pending' ? list : list.filter(s => s.status !== 'pending'));
@@ -193,13 +207,10 @@ export default function AdminSuggestionsPage() {
             })
             .catch(() => { if (mine === run.current) setFailed(true); })
             .finally(() => { if (mine === run.current) setLoading(false); });
-        BuildSuggestionService.count()
-            .then(pending => { if (mine === run.current) setCount(pending); })
-            .catch(() => { /* The tab works without the number. */ });
     }, []);
 
     useEffect(() => {
-        load('pending');
+        void load('pending');
         // Drops the answers that arrive after the page is gone. The ref object never changes, only its count.
         const loads = run;
         return () => { loads.current++; };
@@ -219,22 +230,21 @@ export default function AdminSuggestionsPage() {
         setTab(next);
         setNotice(null);
         setLoading(true);
-        load(next);
+        void load(next);
     };
 
     const done = () => {
         setNotice(null);
-        load(tab);
+        return load(tab);
     };
 
     const refused = async (refusal: Refusal) => {
         if (refusal.kind === 'decided') {
             setNotice({ variant: 'info', message: text.decided });
-            load(tab);
-            return;
+            return load(tab);
         }
         const { suggestion } = refusal;
-        load(tab);
+        const reloaded = load(tab);
         // The reason as the suggestion now holds it, or the API's message when it cannot be read again.
         const reason = await BuildSuggestionService.get(suggestion.id)
             .then(found => found.suggestion.outdatedReason ?? refusal.message)
@@ -243,6 +253,7 @@ export default function AdminSuggestionsPage() {
             variant: 'warning',
             message: fillTemplate(text.outdated, { title: suggestion.buildTitle, reason: outdatedText(reason, text.outdatedReasons), client: suggestion.clientName }).replace(/ {2,}/g, ' '),
         });
+        await reloaded;
     };
 
     const tabClass = (active: boolean) =>
@@ -275,7 +286,7 @@ export default function AdminSuggestionsPage() {
             ) : (
                 <div className="space-y-3.5">
                     {suggestions.map(suggestion => (
-                        <SuggestionCard key={suggestion.id} suggestion={suggestion} onDone={done} onRefused={refusal => void refused(refusal)} />
+                        <SuggestionCard key={suggestion.id} suggestion={suggestion} onDone={done} onRefused={refused} />
                     ))}
                 </div>
             )}
