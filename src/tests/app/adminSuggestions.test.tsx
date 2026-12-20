@@ -105,6 +105,28 @@ describe('the Forslag page', () => {
         expect(service.list).toHaveBeenCalledWith('pending');
     });
 
+    it('leaves the title to the admin shell and shows the lead text', async () => {
+        view();
+        await screen.findByText('13 490 kr');
+        expect(screen.queryByRole('heading', { name: text.title })).not.toBeInTheDocument();
+        expect(screen.getByText(text.lead)).toBeInTheDocument();
+    });
+
+    it('asks to try again when the computer was saved at the same moment, and keeps the card', async () => {
+        service.approve.mockRejectedValue(await refused(409, { code: 'suggestionBusy', message: 'Datamaskinen ble lagret samtidig. Prøv igjen.' }));
+        view();
+        await screen.findByText('13 490 kr');
+        const card = screen.getByRole('article', { name: 'Gaming-PC med RTX 3070' });
+
+        fireEvent.click(within(card).getByRole('button', { name: text.approve }));
+
+        await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.approveFailed));
+        expect(screen.queryByText('Datamaskinen ble lagret samtidig. Prøv igjen.')).not.toBeInTheDocument();
+        expect(within(card).getByRole('button', { name: text.approve })).toBeEnabled();
+        expect(within(card).getByRole('button', { name: text.reject })).toBeEnabled();
+        expect(service.list).toHaveBeenCalledTimes(1);
+    });
+
     it('shows an outdated suggestion with its reason and without Godkjenn', async () => {
         view();
         await screen.findByText('13 490 kr');
