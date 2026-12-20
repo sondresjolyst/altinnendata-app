@@ -234,7 +234,7 @@ export default function PageSectionsEditor({
             {confirmingOverwrite && (
                 <ConfirmDialog
                     title={text.translateFrom}
-                    message={dict.admin.sectionsTranslateConfirm}
+                    message={text.overwriteConfirm}
                     confirmLabel={text.translate}
                     strings={locale === 'no' ? nbConfirmDialogStrings : undefined}
                     onConfirm={() => { setConfirmingOverwrite(false); void runTranslation(active); }}

@@ -139,7 +139,7 @@ describe('PageSectionsEditor', () => {
 
             await userEvent.click(translateButton()!);
             const dialog = await screen.findByRole('dialog');
-            expect(dialog).toHaveTextContent('Oversettelsen erstatter hele den engelske siden med en oversatt kopi av den norske');
+            expect(dialog).toHaveTextContent('Oversettelsen erstatter teksten som allerede er skrevet. Vil du fortsette?');
             expect(translateTexts).not.toHaveBeenCalled();
 
             await userEvent.click(within(dialog).getByRole('button', { name: 'Oversett' }));
