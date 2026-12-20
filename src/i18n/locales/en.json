@@ -337,7 +337,7 @@
       "restored": "Version restored",
       "blockedTitle": "Save your changes first",
       "blocked": "You have changes that are not saved. Save them, or close the form without saving. Then restore the version.",
-      "blockedClose": "Close",
+      "blockedClose": "OK",
       "changesEmpty": "No changes yet.",
       "changesLoadFailed": "Could not load the changes. Reload the page.",
       "typeArticle": "Article",

@@ -337,7 +337,7 @@
       "restored": "Versjonen er gjenopprettet",
       "blockedTitle": "Lagre endringene først",
       "blocked": "Du har endringer som ikke er lagret. Lagre dem, eller lukk skjemaet uten å lagre. Gjenopprett versjonen etterpå.",
-      "blockedClose": "Lukk",
+      "blockedClose": "Ok",
       "changesEmpty": "Ingen endringer ennå.",
       "changesLoadFailed": "Kunne ikke laste endringene. Last siden på nytt.",
       "typeArticle": "Artikkel",
