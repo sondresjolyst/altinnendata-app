@@ -1,0 +1,57 @@
+import axiosInstance from './axiosInstance';
+import { request } from '@sjolystinnovation/app-kit/api';
+import { REVALIDATE_TARGETS, revalidateTarget } from '@/lib/cacheTags';
+import type { ArticleAdmin } from './articleService';
+import type { FaqItemAdmin } from './faqService';
+
+/** The kinds of item that keep versions. */
+export type VersionKind = 'article' | 'faq';
+
+/** One saved version of an item, as the version list shows it. */
+export interface VersionEntry {
+    number: number;
+    action: string;
+    /** `admin` for a change in the admin site, `mcp` for a connected app. */
+    source: string;
+    clientName: string | null;
+    createdAt: string;
+    summary: string | null;
+}
+
+export interface VersionDetail extends VersionEntry {
+    /** The item as it was, in the shape of its admin DTO. Read it with care. */
+    snapshot: unknown;
+}
+
+/** A version with the item it belongs to, for the recent changes page. */
+export interface ContentChange extends VersionEntry {
+    entityType: string;
+    entityId: number;
+    title: string | null;
+}
+
+const PATHS: Record<VersionKind, string> = { article: 'articles', faq: 'faq' };
+const TARGETS = { article: REVALIDATE_TARGETS.articles, faq: REVALIDATE_TARGETS.faq } as const;
+
+const base = (kind: VersionKind, id: number) => `/${PATHS[kind]}/${id}/versions`;
+
+const VersionService = {
+    list: (kind: VersionKind, id: number) =>
+        request(() => axiosInstance.get<VersionEntry[]>(base(kind, id)), 'Failed to load versions'),
+
+    get: (kind: VersionKind, id: number, number: number) =>
+        request(() => axiosInstance.get<VersionDetail>(`${base(kind, id)}/${number}`), 'Failed to load version'),
+
+    /** Restores a version. Gives the item as it is now, and clears the public pages that show it. */
+    restore: async <T extends ArticleAdmin | FaqItemAdmin>(kind: VersionKind, id: number, number: number): Promise<T> => {
+        const item = await request(() => axiosInstance.post<T>(`${base(kind, id)}/${number}/restore`), 'Failed to restore version');
+        await revalidateTarget(TARGETS[kind]);
+        return item;
+    },
+
+    /** The latest changes across all items, newest first. */
+    changes: (entityType?: VersionKind, take = 50) =>
+        request(() => axiosInstance.get<ContentChange[]>('/content-changes', { params: { entityType, take } }), 'Failed to load changes'),
+};
+
+export default VersionService;

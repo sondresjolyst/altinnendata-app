@@ -25,3 +25,8 @@ export function formatOre(ore: number, locale: Locale): string {
     if (ore % 100 === 0) return formatPrice(ore / 100, locale);
     return new Intl.NumberFormat(INTL_LOCALES[locale], { style: 'currency', currency: 'NOK' }).format(ore / 100);
 }
+
+/** A date with the time of day, as the version lists write it. */
+export function formatDateTime(iso: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso));
+}

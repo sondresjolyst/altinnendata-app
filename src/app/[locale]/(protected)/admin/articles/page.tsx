@@ -5,6 +5,7 @@ import { toast } from '@sjolystinnovation/app-kit/toast';
 import { PencilIcon, PlusIcon } from '@heroicons/react/24/outline';
 import ArticleService, { type ArticleAdmin, type ArticleSummary } from '@/services/articleService';
 import ArticleForm from './ArticleForm';
+import { takeEditParam } from '@/lib/editParam';
 import { formatDate } from '@/lib/format';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 
@@ -25,6 +26,17 @@ export default function AdminArticlesPage() {
     }, [text.loadFailed]);
 
     useEffect(() => { load(); }, [load]);
+
+    // A link from the recent changes page opens the article it names.
+    useEffect(() => {
+        const id = takeEditParam();
+        if (id === null) return;
+        ArticleService.getForEdit(id)
+            .then(setEditing)
+            .catch(() => toast.error(dict.admin.versions.itemGone));
+        // Reads the address once, on arrival.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const edit = async (id: number) => {
         try {

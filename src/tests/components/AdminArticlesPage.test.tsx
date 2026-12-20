@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { resetTestMocks } from '@sjolystinnovation/app-kit/testing';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { resetTestMocks, toastSpies } from '@sjolystinnovation/app-kit/testing';
 import AdminArticlesPage from '@/app/[locale]/(protected)/admin/articles/page';
 import AdminOverview from '@/app/[locale]/(protected)/admin/page';
 import AdminLayout from '@/app/[locale]/(protected)/admin/layout';
@@ -109,5 +109,49 @@ describe('the admin articles page', () => {
         expect(link).toHaveAttribute('href', '/no/admin/articles');
         expect(within(link).getByText(text.card)).toBeInTheDocument();
         expect(await within(link).findByText(text.cardCount.replace('{n}', '4'))).toBeInTheDocument();
+    });
+});
+
+describe('the admin articles page opened from the recent changes page', () => {
+    beforeEach(() => {
+        resetTestMocks();
+        Object.values(articles).forEach(fn => fn.mockReset());
+        articles.listAll.mockResolvedValue([]);
+    });
+
+    it('opens the edit view of the article named in the address and clears the parameter', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=2&x=1');
+        articles.getForEdit.mockResolvedValue(full);
+        try {
+            render(withLocale(<AdminArticlesPage />));
+            expect(await screen.findByLabelText(text.title)).toHaveValue('Blå skjerm');
+            expect(articles.getForEdit).toHaveBeenCalledWith(2);
+            expect(window.location.search).toBe('?x=1');
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
+    });
+
+    it('says the item is gone when the article named in the address cannot be loaded', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=9');
+        articles.getForEdit.mockRejectedValue(new Error('Not found'));
+        try {
+            render(withLocale(<AdminArticlesPage />));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(dict.admin.versions.itemGone));
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
+    });
+
+    it('ignores a value that is not a number', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=abc');
+        try {
+            render(withLocale(<AdminArticlesPage />));
+            await waitFor(() => expect(articles.listAll).toHaveBeenCalled());
+            expect(articles.getForEdit).not.toHaveBeenCalled();
+            expect(window.location.search).toBe('');
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
     });
 });

@@ -7,6 +7,7 @@ import FaqService, { type FaqItemAdmin } from '@/services/faqService';
 import { DEFAULT_LOCALE } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import FaqForm from './FaqForm';
+import { takeEditParam } from '@/lib/editParam';
 
 const question = (item: FaqItemAdmin) =>
     (item.translations.find(t => t.locale === DEFAULT_LOCALE) ?? item.translations[0])?.question ?? item.anchor;
@@ -21,14 +22,26 @@ export default function AdminFaqPage() {
     const [moving, setMoving] = useState(false);
 
     // Leaves `loading` alone: the first render already shows the spinner, and an effect must not set state synchronously.
-    const load = useCallback(() => {
+    const load = useCallback((onLoaded?: (list: FaqItemAdmin[]) => void) => {
         FaqService.listAll()
-            .then(list => setItems([...list].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)))
+            .then(list => {
+                const sorted = [...list].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+                setItems(sorted);
+                onLoaded?.(sorted);
+            })
             .catch(() => toast.error(text.loadFailed))
             .finally(() => setLoading(false));
     }, [text.loadFailed]);
 
-    useEffect(() => { load(); }, [load]);
+    // A link from the recent changes page opens the item it names, from the same fetch as the list.
+    useEffect(() => {
+        const id = takeEditParam();
+        load(id === null ? undefined : list => {
+            const found = list.find(item => item.id === id);
+            if (found) setOpen(found);
+            else toast.error(dict.admin.versions.itemGone);
+        });
+    }, [load, text.loadFailed, dict.admin.versions.itemGone]);
 
     const closeForm = () => {
         setOpen(null);
@@ -105,6 +118,7 @@ export default function AdminFaqPage() {
                     item={editing}
                     takenAnchors={items.filter(item => item.id !== editing?.id).map(item => item.anchor)}
                     onSaved={closeForm}
+                    onRestored={restored => { setOpen(restored); load(); }}
                     onClose={() => setOpen(null)}
                     onDeleted={closeForm}
                 />
