@@ -10,7 +10,7 @@ import type { McpConnection } from '@/services/mcpService';
 const dict = getDictionary('no');
 const text = dict.admin.ai;
 
-const mcp = vi.hoisted(() => ({ listConnections: vi.fn(), revoke: vi.fn() }));
+const mcp = vi.hoisted(() => ({ listConnections: vi.fn(), getServer: vi.fn(), revoke: vi.fn() }));
 const shell = vi.hoisted(() => ({ tabs: [] as { href: string; label: string }[] }));
 
 vi.mock('next-auth/react', async () => (await import('@sjolystinnovation/app-kit/testing')).nextAuthMock());
@@ -41,27 +41,35 @@ describe('the admin AI connection page', () => {
         resetTestMocks();
         Object.values(mcp).forEach(fn => fn.mockReset());
         mcp.listConnections.mockResolvedValue([connection('a', 'Claude'), connection('b', 'Annen app', { lastUsedAt: null })]);
+        mcp.getServer.mockResolvedValue({ resourceUrl: 'https://api.test/mcp', name: 'altinnendata' });
         Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     });
 
-    it('shows the MCP address from the API origin and copies it', async () => {
+    it('shows the MCP address from the server and copies it', async () => {
         render(withLocale(<AdminAiPage />));
         await screen.findByText('Claude');
 
-        expect(screen.getByText('http://api.test/mcp')).toBeInTheDocument();
+        expect(await screen.findByText('https://api.test/mcp')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: text.copy }));
-        await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('http://api.test/mcp'));
+        await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('https://api.test/mcp'));
         expect(toastSpies.success).toHaveBeenCalledWith(dict.admin.shop.copied);
     });
 
-    it('shows the setup steps', async () => {
+    it('shows the six setup steps', async () => {
         render(withLocale(<AdminAiPage />));
         await screen.findByText('Claude');
-        expect(screen.getByText(text.step1)).toBeInTheDocument();
-        expect(screen.getByText(text.step2)).toBeInTheDocument();
-        expect(screen.getByText(text.step3)).toBeInTheDocument();
-        expect(screen.getByText(text.step4)).toBeInTheDocument();
-        expect(screen.getAllByRole('listitem').slice(0, 4).map(li => li.textContent)).toEqual([text.step1, text.step2, text.step3, text.step4]);
+        const steps = [text.step1, text.step2, text.step3, text.step4, text.step5, text.step6];
+        steps.forEach(step => expect(screen.getByText(step)).toBeInTheDocument());
+        expect(screen.getAllByRole('listitem').slice(0, 6).map(li => li.textContent)).toEqual(steps);
+    });
+
+    it('shows the Claude Code command with the address and copies it', async () => {
+        render(withLocale(<AdminAiPage />));
+        const command = 'claude mcp add --transport http altinnendata https://api.test/mcp';
+        expect(await screen.findByText(command)).toBeInTheDocument();
+        expect(screen.getByText(text.claudeCode)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: text.copyCommand }));
+        await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(command));
     });
 
     it('lists each app with host dates and a never-used note', async () => {
@@ -142,15 +150,13 @@ describe('the admin AI connection page', () => {
         await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.copyFailed));
     });
 
-    it('does not crash and has nothing to copy when the API address is empty', async () => {
-        vi.stubEnv('NEXT_PUBLIC_API_URL', '');
-        try {
-            render(withLocale(<AdminAiPage />));
-            await screen.findByText('Claude');
-            expect(screen.getByRole('button', { name: text.copy })).toBeDisabled();
-        } finally {
-            vi.unstubAllEnvs();
-        }
+    it('shows a dash and has nothing to copy when the address cannot be loaded', async () => {
+        mcp.getServer.mockRejectedValue(new Error('offline'));
+        render(withLocale(<AdminAiPage />));
+        await screen.findByText('Claude');
+        expect(screen.getAllByText('-')).toHaveLength(2);
+        expect(screen.getByRole('button', { name: text.copy })).toBeDisabled();
+        expect(screen.getByRole('button', { name: text.copyCommand })).toBeDisabled();
     });
 
     it('keeps the row and shows an error when the removal fails', async () => {

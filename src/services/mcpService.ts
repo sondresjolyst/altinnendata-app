@@ -10,19 +10,19 @@ export interface McpConnection {
     lastUsedAt: string | null;
 }
 
-/** The address of the MCP endpoint: the origin of the API address plus `/mcp`. Null when the API address is empty or invalid. */
-export function mcpUrl(apiUrl: string): string | null {
-    try {
-        return `${new URL(apiUrl).origin}/mcp`;
-    } catch {
-        return null;
-    }
+/** The address and name the server gives for the MCP endpoint. */
+export interface McpServerInfo {
+    resourceUrl: string;
+    name: string;
 }
 
 /** The admin calls. */
 const McpService = {
     listConnections: () =>
         request(() => axiosInstance.get<McpConnection[]>('/mcp/connections'), 'Failed to load AI connections'),
+
+    getServer: () =>
+        request(() => axiosInstance.get<McpServerInfo>('/mcp/connections/server'), 'Failed to load the AI address'),
 
     /** Removes the access of one app. Gives `gone` when it was already removed. Throws when the API refuses. */
     revoke: async (id: string): Promise<'removed' | 'gone'> => {
