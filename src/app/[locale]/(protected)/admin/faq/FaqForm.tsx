@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
-import { LanguageIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
@@ -12,6 +12,7 @@ import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/conf
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import VersionHistory from '@/components/admin/VersionHistory';
 import Danger from '@/components/admin/Danger';
+import { TranslateButton, TranslateStatus, useTranslator, type TranslateRun } from '@/components/admin/TranslateButton';
 
 const LIMITS = { anchor: 80, question: 200, answer: 4000 } as const;
 
@@ -88,17 +89,13 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
-    const [translating, setTranslating] = useState(false);
-    const [translateResult, setTranslateResult] = useState<string | null>(null);
-    const [confirmingOverwrite, setConfirmingOverwrite] = useState(false);
-    const translation = useRef<AbortController | null>(null);
+    const translator = useTranslator();
 
     useEffect(() => {
         const element = dialog.current;
         const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         element?.showModal();
         return () => {
-            translation.current?.abort();
             if (element?.open) element.close();
             if (opener?.isConnected) opener.focus();
         };
@@ -223,33 +220,18 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
         onRestored?.(result);
     };
 
-    const runTranslation = async (target: Locale) => {
-        const controller = new AbortController();
-        translation.current = controller;
-        setTranslating(true);
-        setTranslateResult(null);
-        try {
-            const source = drafts[DEFAULT_LOCALE];
-            const result = await translatePair([source.question, source.answer], target, controller.signal);
-            if (!result) {
-                setTranslateResult(shared.translateFailed);
-                return;
-            }
-            setDrafts(prev => ({ ...prev, [target]: { question: result[0], answer: result[1] } }));
-            clearError(`${target}.question`);
-            clearError(`${target}.answer`);
-            setTranslateResult(shared.translated);
-        } catch {
-            if (!controller.signal.aborted) setTranslateResult(shared.translateFailed);
-        } finally {
-            translation.current = null;
-            setTranslating(false);
-        }
-    };
-
-    const translate = () => {
-        if (hasContent(drafts[activeLocale])) setConfirmingOverwrite(true);
-        else void runTranslation(activeLocale);
+    const runTranslation = (target: Locale): TranslateRun => async signal => {
+        const source = drafts[DEFAULT_LOCALE];
+        // A request that fails says so in the form's own words. Only Cancel stops without a word.
+        const result = await translatePair([source.question, source.answer], target, signal).catch(err => {
+            if (signal.aborted) throw err;
+            return null;
+        });
+        if (!result) return shared.translateFailed;
+        setDrafts(prev => ({ ...prev, [target]: { question: result[0], answer: result[1] } }));
+        clearError(`${target}.question`);
+        clearError(`${target}.answer`);
+        return shared.translated;
     };
 
     const remove = async () => {
@@ -331,45 +313,31 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
                 </div>
 
                 <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <LocaleTabs
-                            locales={LOCALES}
-                            labels={LOCALE_LABELS}
-                            active={activeLocale}
-                            onChange={setActiveLocale}
-                            filled={Object.fromEntries(LOCALES.map(l => [l, drafts[l].question.trim() !== ''])) as Record<Locale, boolean>}
-                            notFilled={dict.admin.notFilled}
-                        />
-                        {activeLocale !== DEFAULT_LOCALE && (
-                            translating ? (
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm text-gray-700">{dict.admin.translating}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => translation.current?.abort()}
-                                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-50"
-                                    >
-                                        {shared.cancel}
-                                    </button>
-                                </div>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={translate}
-                                    disabled={!hasContent(drafts[DEFAULT_LOCALE])}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-3 py-1.5 text-xs hover:bg-gray-200 disabled:opacity-50"
-                                >
-                                    <LanguageIcon className="h-4 w-4" /> {shared.translateFrom}
-                                </button>
-                            )
-                        )}
+                    <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <LocaleTabs
+                                locales={LOCALES}
+                                labels={LOCALE_LABELS}
+                                active={activeLocale}
+                                onChange={setActiveLocale}
+                                filled={Object.fromEntries(LOCALES.map(l => [l, drafts[l].question.trim() !== ''])) as Record<Locale, boolean>}
+                                notFilled={dict.admin.notFilled}
+                            />
+                            <TranslateButton
+                                translator={translator}
+                                label={shared.translateFrom}
+                                target={activeLocale}
+                                hidden={activeLocale === DEFAULT_LOCALE}
+                                disabled={!hasContent(drafts[DEFAULT_LOCALE])}
+                                willOverwrite={() => hasContent(drafts[activeLocale])}
+                                run={runTranslation(activeLocale)}
+                            />
+                        </div>
+                        <TranslateStatus translator={translator} target={activeLocale} />
                     </div>
-                    {activeLocale !== DEFAULT_LOCALE && translateResult && (
-                        <p role="status" className="text-sm text-gray-600">{translateResult}</p>
-                    )}
 
                     {/* Read-only while the translation runs, so nothing typed is overwritten. */}
-                    <fieldset disabled={translating && activeLocale !== DEFAULT_LOCALE} className="min-w-0 space-y-4">
+                    <fieldset disabled={translator.runningTarget === activeLocale} className="min-w-0 space-y-4">
                         <TextInput
                             label={text.question}
                             maxLength={LIMITS.question}
@@ -412,7 +380,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
                         <button
                             type="button"
                             onClick={save}
-                            disabled={saving || translating}
+                            disabled={saving || translator.running}
                             className="rounded-lg bg-primary text-primary-foreground font-semibold px-5 py-2 text-sm hover:brightness-95 disabled:opacity-60 transition"
                         >
                             {saving ? dict.common.saving : text.save}
@@ -420,17 +388,6 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
                     </div>
                 </div>
             </div>
-
-            {confirmingOverwrite && (
-                <ConfirmDialog
-                    title={shared.translateFrom}
-                    message={shared.overwriteConfirm}
-                    confirmLabel={shared.translate}
-                    strings={dialogStrings}
-                    onConfirm={() => { setConfirmingOverwrite(false); void runTranslation(activeLocale); }}
-                    onClose={() => setConfirmingOverwrite(false)}
-                />
-            )}
 
             {confirmingClose && (
                 <Danger>

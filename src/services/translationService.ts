@@ -35,8 +35,8 @@ const TranslationService = {
         return translated;
     },
 
-    translate: (fields: TranslatableFields, from: Locale, to: Locale): Promise<TranslatableFields> =>
-        post<TranslatableFields>('/api/translate', { fields, from, to }),
+    translate: (fields: TranslatableFields, from: Locale, to: Locale, signal?: AbortSignal): Promise<TranslatableFields> =>
+        post<TranslatableFields>('/api/translate', { fields, from, to }, signal),
 };
 
 export default TranslationService;

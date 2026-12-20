@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
-import { ArrowDownTrayIcon, LanguageIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowDownTrayIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { Alert, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
 import BuildService, { Availability, BuildAdmin, BuildInput, BuildTranslation } from '@/services/buildService';
@@ -22,6 +22,7 @@ import { useDictionary } from '@/i18n/DictionaryProvider';
 import { useFormDraft } from '@sjolystinnovation/app-kit/forms';
 import { sessionConfig } from '@/lib/session';
 import { EMPTY_PART_TEXT, type PartText, type PartTexts, toPartTexts, toPartTranslations } from '@/lib/partText';
+import { TranslateButton, TranslateStatus, useTranslator, type TranslateRun } from '@/components/admin/TranslateButton';
 
 const AVAILABILITIES: Availability[] = ['Available', 'Reserved', 'Sold'];
 
@@ -48,6 +49,27 @@ const withLineText = (line: PartLine, locale: Locale, changes: Partial<PartText>
     locale === DEFAULT_LOCALE
         ? { ...line, ...changes }
         : { ...line, translations: { ...line.translations, [locale]: { ...lineText(line, locale), ...changes } } };
+
+/**
+ * The part texts a translation from `source` into `target` sends, with the line and field each one goes to.
+ * A free-text line's name and details are always translated. A catalog line takes its text from the catalog,
+ * which has its own translations, so only details written on the line itself are translated, and only while
+ * the target locale has none yet.
+ */
+function partJobs(parts: PartLine[], source: Locale, target: Locale) {
+    const jobs: Array<{ index: number; field: keyof PartText; text: string }> = [];
+    parts.forEach((line, index) => {
+        const from = lineText(line, source);
+        const to = lineText(line, target);
+        if (line.componentPartId == null) {
+            if (from.name.trim()) jobs.push({ index, field: 'name', text: from.name.trim() });
+            if (from.details.trim()) jobs.push({ index, field: 'details', text: from.details.trim() });
+        } else if (from.details.trim() && !to.details.trim()) {
+            jobs.push({ index, field: 'details', text: from.details.trim() });
+        }
+    });
+    return jobs;
+}
 
 const emptyTranslation = (locale: Locale): BuildTranslation => ({ locale, title: '', summary: '', description: '' });
 
@@ -91,7 +113,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
     const [finnUrl, setFinnUrl] = useState(build?.finnUrl ?? '');
     const [imageIds, setImageIds] = useState<string[]>(build?.imageIds ?? []);
     const [importing, setImporting] = useState(false);
-    const [translating, setTranslating] = useState(false);
+    const translator = useTranslator();
     const [uploading, setUploading] = useState(false);
 
     const [tree, setTree] = useState<CategoryTree[]>([]);
@@ -190,7 +212,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
             const imported = { title: ad.title, summary: ad.summary, description: ad.description };
             if (imported.title || imported.summary || imported.description) {
-                await translateInto(activeLocale, imported, { withParts: false });
+                translator.start({ willOverwrite: () => false, run: translateInto(activeLocale, imported, { withParts: false }) });
             }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : dict.admin.importFailed);
@@ -201,52 +223,34 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
     // The advert is Norwegian; the other languages are filled from it so the admin edits a
     // draft instead of writing each one from scratch.
-    const translateInto = async (source: Locale, fields: TranslatableFields, { withParts = true } = {}) => {
+    const translateInto = (source: Locale, fields: TranslatableFields, { withParts = true } = {}): TranslateRun => async signal => {
         const targets = LOCALES.filter(locale => locale !== source);
-        setTranslating(true);
-        try {
-            for (const target of targets) {
-                const translated = await TranslationService.translate(fields, source, target);
-                patchTranslation(target, {
-                    title: translated.title ?? '',
-                    summary: translated.summary,
-                    description: translated.description,
-                });
-                if (withParts) await translateParts(source, target);
-            }
-            toast.success(
-                dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', ')),
-            );
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : dict.admin.translateFailed);
-        } finally {
-            setTranslating(false);
+        for (const target of targets) {
+            const translated = await TranslationService.translate(fields, source, target, signal);
+            // Both requests are done before anything changes, so Cancel leaves the target as it was.
+            const applyParts = withParts ? await translateParts(source, target, signal) : null;
+            patchTranslation(target, {
+                title: translated.title ?? '',
+                summary: translated.summary,
+                description: translated.description,
+            });
+            applyParts?.();
         }
+        return dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', '));
     };
 
     /**
-     * Translates the parts list's own text. A free-text line's name and details are always translated. A catalog
-     * line takes its text from the catalog, which has its own translations, so only details written on the line
-     * itself are translated, and only while the target locale has none yet.
+     * Translates the parts list's own text, and gives what writes it into the lines. See {@link partJobs} for
+     * the texts it sends.
      */
-    const translateParts = async (source: Locale, target: Locale) => {
-        const jobs: Array<{ index: number; field: keyof PartText; text: string }> = [];
-        parts.forEach((line, index) => {
-            const from = lineText(line, source);
-            const to = lineText(line, target);
-            if (line.componentPartId == null) {
-                if (from.name.trim()) jobs.push({ index, field: 'name', text: from.name.trim() });
-                if (from.details.trim()) jobs.push({ index, field: 'details', text: from.details.trim() });
-            } else if (from.details.trim() && !to.details.trim()) {
-                jobs.push({ index, field: 'details', text: from.details.trim() });
-            }
-        });
-        if (jobs.length === 0) return;
+    const translateParts = async (source: Locale, target: Locale, signal: AbortSignal) => {
+        const jobs = partJobs(parts, source, target);
+        if (jobs.length === 0) return null;
 
-        const translated = await TranslationService.translateTexts(jobs.map(job => job.text), source, target);
+        const translated = await TranslationService.translateTexts(jobs.map(job => job.text), source, target, signal);
         // A line added, removed or edited while the request ran no longer holds the text that was sent, so its
         // translation is dropped instead of landing on another line.
-        setParts(prev => {
+        return () => setParts(prev => {
             const next = [...prev];
             jobs.forEach((job, n) => {
                 const current = next[job.index];
@@ -445,11 +449,11 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                     <button
                         type="button"
                         onClick={importFromFinn}
-                        disabled={importing || finnUrl.trim() === ''}
+                        disabled={importing || translator.running || finnUrl.trim() === ''}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-4 py-2 text-sm hover:bg-gray-200 disabled:opacity-50"
                     >
                         <ArrowDownTrayIcon className="h-4 w-4" />
-                        {translating ? dict.admin.translating : importing ? dict.admin.importing : dict.admin.importFromFinn}
+                        {translator.running ? dict.admin.translating : importing ? dict.admin.importing : dict.admin.importFromFinn}
                     </button>
                 </div>
                 <p className="text-xs text-gray-500">
@@ -491,27 +495,29 @@ export default function BuildForm({ build, onSaved, onCancel }: {
             </div>
 
             <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <LocaleTabs
-                        locales={LOCALES}
-                        labels={LOCALE_LABELS}
-                        active={activeLocale}
-                        onChange={setActiveLocale}
-                        filled={Object.fromEntries(LOCALES.map(l => [l, translations[l].title.trim() !== ''])) as Record<Locale, boolean>}
-                        notFilled={dict.admin.notFilled}
-                    />
-                    <button
-                        type="button"
-                        onClick={() => translateInto(activeLocale, {
-                            title: translation.title.trim() || null,
-                            summary: translation.summary?.trim() || null,
-                            description: translation.description?.trim() || null,
-                        })}
-                        disabled={translating || importing || translation.title.trim() === ''}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-3 py-1.5 text-xs hover:bg-gray-200 disabled:opacity-50"
-                    >
-                        <LanguageIcon className="h-4 w-4" /> {translating ? dict.admin.translating : dict.admin.translate}
-                    </button>
+                <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <LocaleTabs
+                            locales={LOCALES}
+                            labels={LOCALE_LABELS}
+                            active={activeLocale}
+                            onChange={setActiveLocale}
+                            filled={Object.fromEntries(LOCALES.map(l => [l, translations[l].title.trim() !== ''])) as Record<Locale, boolean>}
+                            notFilled={dict.admin.notFilled}
+                        />
+                        <TranslateButton
+                            translator={translator}
+                            label={dict.admin.translate}
+                            disabled={importing || translation.title.trim() === ''}
+                            willOverwrite={() => false}
+                            run={translateInto(activeLocale, {
+                                title: translation.title.trim() || null,
+                                summary: translation.summary?.trim() || null,
+                                description: translation.description?.trim() || null,
+                            })}
+                        />
+                    </div>
+                    <TranslateStatus translator={translator} />
                 </div>
                 <TextInput
                     label={dict.admin.buildTitle}

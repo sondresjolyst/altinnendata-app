@@ -274,6 +274,52 @@ describe('FaqForm', () => {
             await waitFor(() => expect(field(text.question)).toHaveValue('What?'));
         });
 
+        it('leaves the English text alone when the overwrite confirm is cancelled', async () => {
+            const fetch = vi.spyOn(globalThis, 'fetch');
+            renderForm(item({ translations: [...item().translations, { locale: 'en', question: 'Old', answer: 'Old' }] }));
+            fireEvent.click(englishTab());
+            fireEvent.click(screen.getByRole('button', { name: shared.translateFrom }));
+
+            const confirm = screen.getByRole('dialog', { name: shared.translateFrom });
+            expect(confirm).toHaveTextContent(shared.overwriteConfirm);
+            fireEvent.click(within(confirm).getByRole('button', { name: 'Avbryt' }));
+
+            await waitFor(() => expect(screen.queryByRole('dialog', { name: shared.translateFrom })).not.toBeInTheDocument());
+            expect(fetch).not.toHaveBeenCalled();
+            expect(field(text.question)).toHaveValue('Old');
+        });
+
+        it('stops on Cancel mid-run and keeps the English text, with Save off while it runs', async () => {
+            vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+                init?.signal?.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError')));
+            }));
+            renderForm(item({ translations: [...item().translations, { locale: 'en', question: 'Old', answer: 'Old' }] }));
+            fireEvent.click(englishTab());
+            fireEvent.click(screen.getByRole('button', { name: shared.translateFrom }));
+            fireEvent.click(within(screen.getByRole('dialog', { name: shared.translateFrom })).getByRole('button', { name: shared.translate }));
+
+            const cancel = await screen.findByRole('button', { name: shared.cancel });
+            expect(saveButton()).toBeDisabled();
+            expect(field(text.question)).toBeDisabled();
+
+            fireEvent.click(cancel);
+
+            await waitFor(() => expect(screen.getByRole('button', { name: shared.translateFrom })).toBeInTheDocument());
+            expect(field(text.question)).toHaveValue('Old');
+            expect(field(text.question)).toBeEnabled();
+            expect(saveButton()).toBeEnabled();
+            expect(screen.getByRole('status')).toBeEmptyDOMElement();
+        });
+
+        it('says the translation failed in its own words when the request cannot be sent', async () => {
+            vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+            renderForm(item());
+            fireEvent.click(englishTab());
+            fireEvent.click(screen.getByRole('button', { name: shared.translateFrom }));
+
+            expect(await screen.findByText(shared.translateFailed)).toBeInTheDocument();
+        });
+
         it('keeps the English text and says so when the translation fails', async () => {
             vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }));
             renderForm(item());

@@ -80,7 +80,7 @@ describe('editing a catalog part in each language', () => {
 
         const translateButtons = screen.getAllByRole('button', { name: dict.admin.translate });
         await user.click(translateButtons[0]);
-        await waitFor(() => expect(translateTexts).toHaveBeenCalledWith(['Pop Air, svart', 'Med glassvegg'], 'no', 'en'));
+        await waitFor(() => expect(translateTexts).toHaveBeenCalledWith(['Pop Air, svart', 'Med glassvegg'], 'no', 'en', expect.any(AbortSignal)));
 
         await user.click(screen.getByRole('button', { name: dict.common.save }));
         await waitFor(() => expect(updatePart).toHaveBeenCalled());
