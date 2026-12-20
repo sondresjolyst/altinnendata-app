@@ -1,18 +1,14 @@
 "use client";
 
 import { useState } from 'react';
-import { identifyTikTok } from '@sjolystinnovation/app-kit/consent';
-import { toast } from '@sjolystinnovation/app-kit/toast';
 import { TextInput } from '@sjolystinnovation/app-kit/ui';
-import ContactService from '@/services/contactService';
 import { zodFieldErrors } from '@sjolystinnovation/app-kit/validation';
 import { contactSchema, issueMessage, budgetRanges, ContactInput } from '@/lib/validation';
 import { useDictionary } from '@/i18n/DictionaryProvider';
-import { trackContact } from '@/lib/pixelEvents';
-import { toE164 } from '@/lib/phone';
+import { useSendContact } from '@/lib/useSendContact';
 
 export default function ContactForm({ build }: { build?: { slug: string; title: string } | null }) {
-    const { dict, locale } = useDictionary();
+    const { dict } = useDictionary();
 
     const empty: ContactInput = {
         name: '',
@@ -26,7 +22,7 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
 
     const [form, setForm] = useState<ContactInput>(empty);
     const [errors, setErrors] = useState<Partial<Record<keyof ContactInput, string>>>({});
-    const [submitting, setSubmitting] = useState(false);
+    const { submitting, send } = useSendContact();
 
     const update = (field: keyof ContactInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
         setForm(f => ({ ...f, [field]: e.target.value }));
@@ -42,28 +38,7 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
             return;
         }
         setErrors({});
-        setSubmitting(true);
-        let sent = false;
-        try {
-            await ContactService.send({ ...parsed.data, locale });
-            sent = true;
-            toast.success(dict.contact.sent);
-            setForm(empty);
-        } catch {
-            toast.error(dict.contact.failed);
-        } finally {
-            setSubmitting(false);
-        }
-        if (!sent) return;
-        // Only once the API took the message, and outside the send, so a pixel can never show the failure text.
-        // TikTok's Advanced Matching goes right above the event, as TikTok asks. A phone number that is not Norwegian
-        // gives no E.164 number, so it is left out.
-        try {
-            identifyTikTok({ email: parsed.data.email, phoneNumber: toE164(parsed.data.phone) });
-            trackContact();
-        } catch {
-            // The message is sent. A failing pixel changes nothing for the visitor.
-        }
+        if (await send(parsed.data)) setForm(empty);
     };
 
     return (
