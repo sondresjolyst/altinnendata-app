@@ -212,7 +212,11 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
             const imported = { title: ad.title, summary: ad.summary, description: ad.description };
             if (imported.title || imported.summary || imported.description) {
-                translator.start({ willOverwrite: () => false, run: translateInto(activeLocale, imported, { withParts: false }) });
+                translator.start({
+                    source: activeLocale,
+                    willOverwrite: () => overwritesText(activeLocale, { withParts: false }),
+                    run: translateInto(activeLocale, imported, { withParts: false }),
+                });
             }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : dict.admin.importFailed);
@@ -238,6 +242,17 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         }
         return dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', '));
     };
+
+    /**
+     * True when translating from `source` would replace text already written in another language: a title,
+     * summary or description, which are all replaced, or a part text that {@link partJobs} sends.
+     */
+    const overwritesText = (source: Locale, { withParts = true } = {}) =>
+        LOCALES.filter(locale => locale !== source).some(target => {
+            const { title, summary, description } = translations[target];
+            if ([title, summary, description].some(field => (field ?? '').trim() !== '')) return true;
+            return withParts && partJobs(parts, source, target).some(job => lineText(parts[job.index], target)[job.field].trim() !== '');
+        });
 
     /**
      * Translates the parts list's own text, and gives what writes it into the lines. See {@link partJobs} for
@@ -356,6 +371,8 @@ export default function BuildForm({ build, onSaved, onCancel }: {
     };
 
     const translation = translations[activeLocale];
+    // The languages a run writes into are read-only while it goes on, so nothing typed there is overwritten.
+    const locked = translator.running && translator.runningSource !== activeLocale;
     const selectedClass = classes.find(c => c.id === buildClassId);
     const allParts = tree.flatMap(category => category.parts);
 
@@ -508,8 +525,9 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                         <TranslateButton
                             translator={translator}
                             label={dict.admin.translate}
+                            source={activeLocale}
                             disabled={importing || translation.title.trim() === ''}
-                            willOverwrite={() => false}
+                            willOverwrite={() => overwritesText(activeLocale)}
                             run={translateInto(activeLocale, {
                                 title: translation.title.trim() || null,
                                 summary: translation.summary?.trim() || null,
@@ -519,31 +537,33 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                     </div>
                     <TranslateStatus translator={translator} />
                 </div>
-                <TextInput
-                    label={dict.admin.buildTitle}
-                    value={translation.title}
-                    onChange={e => patchTranslation(activeLocale, { title: e.target.value })}
-                />
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{dict.admin.buildSummary}</label>
-                    <textarea
-                        rows={2}
-                        value={translation.summary ?? ''}
-                        onChange={e => patchTranslation(activeLocale, { summary: e.target.value })}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary"
+                <fieldset disabled={locked} className="min-w-0 space-y-4">
+                    <TextInput
+                        label={dict.admin.buildTitle}
+                        value={translation.title}
+                        onChange={e => patchTranslation(activeLocale, { title: e.target.value })}
                     />
-                </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{dict.admin.buildSummary}</label>
+                        <textarea
+                            rows={2}
+                            value={translation.summary ?? ''}
+                            onChange={e => patchTranslation(activeLocale, { summary: e.target.value })}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                    </div>
 
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{dict.admin.buildBody}</label>
-                    <textarea
-                        rows={8}
-                        value={translation.description ?? ''}
-                        onChange={e => patchTranslation(activeLocale, { description: e.target.value })}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                    <p className="mt-1 text-xs text-gray-500">{dict.admin.markdownHint}</p>
-                </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{dict.admin.buildBody}</label>
+                        <textarea
+                            rows={8}
+                            value={translation.description ?? ''}
+                            onChange={e => patchTranslation(activeLocale, { description: e.target.value })}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                        <p className="mt-1 text-xs text-gray-500">{dict.admin.markdownHint}</p>
+                    </div>
+                </fieldset>
             </div>
 
             <div>
@@ -598,6 +618,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                                                 label={dict.admin.name}
                                                 value={lineText(part, activeLocale).name}
                                                 placeholder={activeLocale === DEFAULT_LOCALE ? undefined : part.name}
+                                                disabled={locked}
                                                 onChange={e => patchLineText(i, { name: e.target.value })}
                                             />
                                         </>
@@ -635,6 +656,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                                 rows={2}
                                 value={lineText(part, activeLocale).details}
                                 placeholder={detailsFallback(part)}
+                                disabled={locked}
                                 onChange={e => patchLineText(i, { details: e.target.value })}
                             />
                         </div>
@@ -655,7 +677,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                 </button>
                 <button
                     onClick={save}
-                    disabled={saving}
+                    disabled={saving || translator.running}
                     className="rounded-lg bg-primary text-primary-foreground font-semibold px-5 py-2 text-sm hover:brightness-95 disabled:opacity-60 transition"
                 >
                     {saving ? dict.common.saving : dict.common.save}
