@@ -348,7 +348,7 @@
       "copyFailed": "Kunne ikke kopiere. Marker adressen og kopier den selv."
     },
     "versions": {
-      "changesCard": "Se de siste endringene i artiklene og spørsmålene.",
+      "changesCard": "Se de siste endringene i artiklene, spørsmålene og datamaskinene.",
       "title": "Tidligere versjoner",
       "restore": "Gjenopprett",
       "restoreConfirm": "Vil du gjenopprette versjonen fra {time}? Teksten du har nå, blir lagret som en egen versjon.",
@@ -368,6 +368,11 @@
       "changesLoadFailed": "Kunne ikke laste endringene. Last siden på nytt.",
       "typeArticle": "Artikkel",
       "typeFaq": "Spørsmål og svar",
+      "typeBuild": "Datamaskin",
+      "partFallback": "Del #{id}",
+      "conditionFallback": "Tilstand #{id}",
+      "noCondition": "Uten tilstand",
+      "imageCount": "Bilder: {count}",
       "untitled": "Uten tittel",
       "open": "Åpne",
       "openItem": "Åpne {title}",

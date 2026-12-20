@@ -5,6 +5,7 @@ import VersionHistory from '@/components/admin/VersionHistory';
 import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatDateTime } from '@/lib/format';
+import type { BuildNames } from '@/components/admin/VersionSnapshot';
 import type { VersionEntry } from '@/services/versionService';
 
 const text = getDictionary('no').admin.versions;
@@ -26,11 +27,11 @@ const entry = (number: number, overrides: Partial<VersionEntry> = {}): VersionEn
     ...overrides,
 });
 
-function renderHistory(props: { kind?: 'article' | 'faq'; dirty?: boolean } = {}) {
+function renderHistory(props: { kind?: 'article' | 'faq' | 'build'; dirty?: boolean; names?: BuildNames } = {}) {
     const onRestored = vi.fn();
     const view = render(
         <DictionaryProvider locale="no">
-            <VersionHistory kind={props.kind ?? 'article'} id={7} dirty={props.dirty ?? false} onRestored={onRestored} />
+            <VersionHistory kind={props.kind ?? 'article'} id={7} dirty={props.dirty ?? false} names={props.names} onRestored={onRestored} />
         </DictionaryProvider>,
     );
     return { onRestored, ...view };
@@ -166,5 +167,72 @@ describe('VersionHistory', () => {
         fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
         await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.restoreFailed));
         expect(onRestored).not.toHaveBeenCalled();
+    });
+
+    describe('for a build', () => {
+        const snapshot = {
+            category: 'gaming',
+            availability: 'Reserved',
+            buildClassId: 3,
+            priceNok: 12000,
+            published: true,
+            imageIds: ['a', 'b'],
+            translations: [{ locale: 'no', title: 'Gammel maskin', summary: 'Kort', description: 'Lang tekst' }],
+            components: [
+                { componentPartId: 5, componentConditionId: 2, name: '', details: null },
+                { componentPartId: 9, componentConditionId: null, name: '', details: null },
+                { componentPartId: null, componentConditionId: 77, name: 'Kabinett', details: null },
+            ],
+        };
+        const names: BuildNames = {
+            classes: [{ id: 3, name: 'Spillklasse' } as never],
+            conditions: [{ id: 2, name: 'Brukt' } as never],
+            tree: [{ parts: [{ id: 5, name: 'Ryzen 5' }] } as never],
+        };
+
+        it('previews title, price, parts with condition names, and falls back to numbers', async () => {
+            versions.get.mockResolvedValue({ ...entry(1), snapshot });
+            renderHistory({ kind: 'build', names });
+            await open();
+            fireEvent.click(within(screen.getAllByRole('listitem')[1]).getByRole('button', { name: text.preview }));
+            const preview = await screen.findByTestId('version-preview');
+            expect(versions.get).toHaveBeenCalledWith('build', 7, 1);
+            expect(preview).toHaveTextContent('Gammel maskin');
+            expect(preview).toHaveTextContent('Lang tekst');
+            expect(preview).toHaveTextContent('Spillklasse');
+            expect(preview).toHaveTextContent(/12\s?000/);
+            expect(preview).toHaveTextContent('Ryzen 5 · Brukt');
+            expect(preview).toHaveTextContent('Del #9 · ' + text.noCondition);
+            expect(preview).toHaveTextContent('Kabinett · Tilstand #77');
+            expect(preview).toHaveTextContent('Bilder: 2');
+        });
+
+        it('previews without names and survives a snapshot that is not an object', async () => {
+            versions.get.mockResolvedValue({ ...entry(1), snapshot: null });
+            renderHistory({ kind: 'build' });
+            await open();
+            fireEvent.click(within(screen.getAllByRole('listitem')[1]).getByRole('button', { name: text.preview }));
+            expect(await screen.findByTestId('version-preview')).toBeInTheDocument();
+        });
+
+        it('restores through the build endpoint and hands the build on', async () => {
+            const restored = { id: 7, updatedAt: 'x' };
+            versions.restore.mockResolvedValue(restored);
+            const { onRestored } = renderHistory({ kind: 'build' });
+            await open();
+            fireEvent.click(within(screen.getAllByRole('listitem')[1]).getByRole('button', { name: text.restore }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
+            await waitFor(() => expect(onRestored).toHaveBeenCalledWith(restored));
+            expect(versions.restore).toHaveBeenCalledWith('build', 7, 1);
+        });
+
+        it('shows the message of the API when a restore is refused', async () => {
+            versions.restore.mockRejectedValue(new Error('Datamaskinen er i en kasse.'));
+            renderHistory({ kind: 'build' });
+            await open();
+            fireEvent.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: text.restore }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith('Datamaskinen er i en kasse.'));
+        });
     });
 });

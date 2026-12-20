@@ -16,6 +16,7 @@ import TranslationService, { TranslatableFields } from '@/services/translationSe
 import { ImagePicker } from '@sjolystinnovation/app-kit/sections';
 import { sectionImages, sectionsEditorStrings } from '@/components/SectionsEditor';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
+import VersionHistory from '@/components/admin/VersionHistory';
 
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
@@ -73,45 +74,65 @@ function partJobs(parts: PartLine[], source: Locale, target: Locale) {
 
 const emptyTranslation = (locale: Locale): BuildTranslation => ({ locale, title: '', summary: '', description: '' });
 
-export default function BuildForm({ build, onSaved, onCancel }: {
-    build: BuildAdmin | null;
-    onSaved: () => void;
-    onCancel: () => void;
-}) {
-    const { dict, locale } = useDictionary();
-    const { data: session } = useSession();
-    const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
-    const [translations, setTranslations] = useState<Record<Locale, BuildTranslation>>(() =>
-        Object.fromEntries(
+/** What the form holds for a build, or for a new one when it is null. */
+function valuesOf(build: BuildAdmin | null) {
+    return {
+        translations: Object.fromEntries(
             LOCALES.map(locale => [
                 locale,
                 build?.translations.find(t => t.locale === locale) ?? emptyTranslation(locale),
             ]),
         ) as Record<Locale, BuildTranslation>,
-    );
-
-    const [category, setCategory] = useState(build?.category ?? '');
-    const [buildClassId, setBuildClassId] = useState<number | ''>(build?.buildClass?.id ?? '');
-    const [availability, setAvailability] = useState<Availability>(build?.availability ?? 'Available');
-    const [priceNok, setPriceNok] = useState(build?.priceNok?.toString() ?? '');
-    const [builtOn, setBuiltOn] = useState(build?.builtOn ?? '');
-    const [soldOn, setSoldOn] = useState(build?.soldOn ?? '');
-    const [coverImageId, setCoverImageId] = useState<string | null>(build?.coverImageId ?? null);
-    const [published, setPublished] = useState(build?.published ?? false);
-    const [sortOrder, setSortOrder] = useState(build?.sortOrder ?? 0);
-    const [parts, setParts] = useState<PartLine[]>(
-        build?.components.map(c => ({
+        category: build?.category ?? '',
+        buildClassId: (build?.buildClass?.id ?? '') as number | '',
+        availability: (build?.availability ?? 'Available') as Availability,
+        priceNok: build?.priceNok?.toString() ?? '',
+        builtOn: build?.builtOn ?? '',
+        soldOn: build?.soldOn ?? '',
+        coverImageId: build?.coverImageId ?? null as string | null,
+        published: build?.published ?? false,
+        sortOrder: build?.sortOrder ?? 0,
+        parts: (build?.components.map(c => ({
             componentPartId: c.componentPartId,
             componentCategoryId: c.componentCategoryId,
             componentConditionId: c.condition?.id ?? null,
             name: c.componentPartId ? '' : c.name,
             details: c.details ?? '',
             translations: toPartTexts(c.translations),
-        })) ?? [],
-    );
+        })) ?? []) as PartLine[],
+        finnUrl: build?.finnUrl ?? '',
+        imageIds: build?.imageIds ?? [] as string[],
+    };
+}
 
-    const [finnUrl, setFinnUrl] = useState(build?.finnUrl ?? '');
-    const [imageIds, setImageIds] = useState<string[]>(build?.imageIds ?? []);
+export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
+    build: BuildAdmin | null;
+    onSaved: () => void;
+    /** Called when an earlier version is restored, so the list behind the form can reload. */
+    onRestored?: () => void;
+    onCancel: () => void;
+}) {
+    const { dict, locale } = useDictionary();
+    const { data: session } = useSession();
+    const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
+    const [initial] = useState(() => valuesOf(build));
+    // The build as last loaded or restored. A save needs its updatedAt.
+    const [current, setCurrent] = useState(build);
+    const [translations, setTranslations] = useState(initial.translations);
+
+    const [category, setCategory] = useState(initial.category);
+    const [buildClassId, setBuildClassId] = useState(initial.buildClassId);
+    const [availability, setAvailability] = useState(initial.availability);
+    const [priceNok, setPriceNok] = useState(initial.priceNok);
+    const [builtOn, setBuiltOn] = useState(initial.builtOn);
+    const [soldOn, setSoldOn] = useState(initial.soldOn);
+    const [coverImageId, setCoverImageId] = useState(initial.coverImageId);
+    const [published, setPublished] = useState(initial.published);
+    const [sortOrder, setSortOrder] = useState(initial.sortOrder);
+    const [parts, setParts] = useState(initial.parts);
+
+    const [finnUrl, setFinnUrl] = useState(initial.finnUrl);
+    const [imageIds, setImageIds] = useState(initial.imageIds);
     const [importing, setImporting] = useState(false);
     const translator = useTranslator();
     const [uploading, setUploading] = useState(false);
@@ -129,6 +150,10 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         translations, category, buildClassId, availability, priceNok, builtOn, soldOn,
         coverImageId, published, sortOrder, parts, finnUrl, imageIds,
     };
+    // The values as last loaded or restored. The form is dirty while it differs from them.
+    const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
+    const dirty = JSON.stringify(values) !== baseline;
+
     const draft = useFormDraft(sessionConfig, {
         owner: session?.user?.id,
         scope: `build:${build?.id ?? 'new'}`,
@@ -151,6 +176,20 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         parts: setParts,
         finnUrl: setFinnUrl,
         imageIds: setImageIds,
+    };
+
+    /** Loads a restored version into the form, as if it had just been opened. */
+    const loadRestored = (restored: BuildAdmin) => {
+        const next = valuesOf(restored);
+        for (const [key, set] of Object.entries(setters) as [keyof typeof values, (value: unknown) => void][]) set(next[key]);
+        setCurrent(restored);
+        setBaseline(JSON.stringify(next));
+        setChangedElsewhere(false);
+        setConditionErrorRows(new Set());
+        setPartsMissing(false);
+        draft.clear();
+        draft.dismiss();
+        onRestored?.();
     };
 
     const restoreDraft = () => {
@@ -318,7 +357,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         }
 
         const input: BuildInput = {
-            ...(build ? { expectedUpdatedAt: build.updatedAt } : {}),
+            ...(current ? { expectedUpdatedAt: current.updatedAt } : {}),
             category: category || null,
             buildClassId: buildClassId === '' ? null : Number(buildClassId),
             availability,
@@ -350,9 +389,9 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         setConditionErrorRows(new Set());
         setPartsMissing(false);
         try {
-            if (build) await BuildService.update(build.id, input);
+            if (current) await BuildService.update(current.id, input);
             else await BuildService.create(input);
-            toast.success(build ? dict.admin.buildSaved : dict.admin.buildCreated);
+            toast.success(current ? dict.admin.buildSaved : dict.admin.buildCreated);
             draft.clear();
             onSaved();
         } catch (err) {
@@ -670,6 +709,8 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                     </button>
                 </div>
             </div>
+
+            {current && <VersionHistory<BuildAdmin> kind="build" id={current.id} dirty={dirty} names={{ tree, classes, conditions }} onRestored={loadRestored} />}
 
             <div className="flex justify-end gap-2 border-t border-gray-200 pt-4">
                 <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900">

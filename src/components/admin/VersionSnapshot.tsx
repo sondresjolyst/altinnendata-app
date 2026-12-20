@@ -1,10 +1,22 @@
 "use client";
 
+import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import ArticlePreview from '@/app/[locale]/(protected)/admin/articles/ArticlePreview';
 import { LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import type { ArticleSection } from '@/services/articleService';
 import type { VersionKind } from '@/services/versionService';
+import type { CategoryTree } from '@/services/componentService';
+import type { BuildClass } from '@/services/buildClassService';
+import type { ComponentCondition } from '@/services/componentConditionService';
+import { formatPrice } from '@/lib/format';
+
+/** What the build editor already loads, so a snapshot's ids can be shown as names. */
+export interface BuildNames {
+    tree?: CategoryTree[];
+    classes?: BuildClass[];
+    conditions?: ComponentCondition[];
+}
 
 type Rec = Record<string, unknown>;
 
@@ -57,7 +69,76 @@ function FaqSnapshot({ snapshot }: { snapshot: unknown }) {
     );
 }
 
+const num = (value: unknown) => (typeof value === 'number' ? value : null);
+
+function BuildSnapshot({ snapshot, names }: { snapshot: unknown; names?: BuildNames }) {
+    const { dict, locale } = useDictionary();
+    const text = dict.admin.versions;
+    const snap: Rec = isRec(snapshot) ? snapshot : {};
+    const translations = translationsOf(snapshot);
+    const parts = (Array.isArray(snap.components) ? snap.components : []).filter(isRec);
+    const imageCount = Array.isArray(snap.imageIds) ? snap.imageIds.length : 0;
+    const allParts = names?.tree?.flatMap(category => category.parts) ?? [];
+
+    const categoryKey = str(snap.category);
+    const categoryLabel = (dict.builds.category as Record<string, string>)[categoryKey] ?? categoryKey;
+    const className = names?.classes?.find(c => c.id === snap.buildClassId)?.name;
+    const availabilityKey = str(snap.availability).toLowerCase();
+    const availabilityLabel = (dict.builds.availability as Record<string, string>)[availabilityKey] ?? str(snap.availability);
+    const price = num(snap.priceNok);
+
+    const partName = (part: Rec) => {
+        const own = str(part.name).trim();
+        if (own) return own;
+        const id = num(part.componentPartId);
+        const found = allParts.find(p => p.id === id);
+        return found?.name ?? fillTemplate(text.partFallback, { id: String(id ?? '') });
+    };
+    const conditionName = (part: Rec) => {
+        const id = num(part.componentConditionId);
+        if (id === null) return text.noCondition;
+        return names?.conditions?.find(c => c.id === id)?.name ?? fillTemplate(text.conditionFallback, { id: String(id) });
+    };
+
+    const facts = [
+        categoryKey && categoryLabel,
+        className,
+        price !== null && formatPrice(price, locale),
+        availabilityLabel,
+        snap.published === true ? dict.admin.published : dict.admin.draftTag,
+        fillTemplate(text.imageCount, { count: String(imageCount) }),
+    ].filter(Boolean);
+
+    return (
+        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4">
+            {translations.map(({ locale: lang, fields }) => (
+                <div key={lang} lang={lang} className="space-y-1">
+                    {translations.length > 1 && <h4 className="text-xs font-semibold text-gray-500">{LOCALE_LABELS[lang]}</h4>}
+                    <p className="font-semibold text-gray-900 break-words">{str(fields.title)}</p>
+                    {str(fields.summary) && <p className="text-sm text-gray-700 break-words">{str(fields.summary)}</p>}
+                    {str(fields.description) && <p className="whitespace-pre-line text-sm text-gray-700 break-words">{str(fields.description)}</p>}
+                </div>
+            ))}
+            <p className="text-sm text-gray-600">{facts.join(' · ')}</p>
+            {parts.length > 0 && (
+                <div>
+                    <h4 className="text-xs font-semibold text-gray-500">{dict.admin.parts}</h4>
+                    <ul className="mt-1 space-y-1 text-sm text-gray-700">
+                        {parts.map((part, index) => (
+                            <li key={index} className="break-words">
+                                {partName(part)}
+                                <span className="text-gray-500"> · {conditionName(part)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+}
+
 /** A saved version, read-only. Draws what the snapshot holds and nothing it lacks. */
-export default function VersionSnapshot({ kind, snapshot }: { kind: VersionKind; snapshot: unknown }) {
+export default function VersionSnapshot({ kind, snapshot, names }: { kind: VersionKind; snapshot: unknown; names?: BuildNames }) {
+    if (kind === 'build') return <BuildSnapshot snapshot={snapshot} names={names} />;
     return kind === 'article' ? <ArticleSnapshot snapshot={snapshot} /> : <FaqSnapshot snapshot={snapshot} />;
 }

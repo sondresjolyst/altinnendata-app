@@ -3,9 +3,10 @@ import { request } from '@sjolystinnovation/app-kit/api';
 import { REVALIDATE_TARGETS, revalidateTarget } from '@/lib/cacheTags';
 import type { ArticleAdmin } from './articleService';
 import type { FaqItemAdmin } from './faqService';
+import type { BuildAdmin } from './buildService';
 
 /** The kinds of item that keep versions. */
-export type VersionKind = 'article' | 'faq';
+export type VersionKind = 'article' | 'faq' | 'build';
 
 /** One saved version of an item, as the version list shows it. */
 export interface VersionEntry {
@@ -30,8 +31,8 @@ export interface ContentChange extends VersionEntry {
     title: string | null;
 }
 
-const PATHS: Record<VersionKind, string> = { article: 'articles', faq: 'faq' };
-const TARGETS = { article: REVALIDATE_TARGETS.articles, faq: REVALIDATE_TARGETS.faq } as const;
+const PATHS: Record<VersionKind, string> = { article: 'articles', faq: 'faq', build: 'builds' };
+const TARGETS = { article: REVALIDATE_TARGETS.articles, faq: REVALIDATE_TARGETS.faq, build: REVALIDATE_TARGETS.builds } as const;
 
 const base = (kind: VersionKind, id: number) => `/${PATHS[kind]}/${id}/versions`;
 
@@ -43,7 +44,7 @@ const VersionService = {
         request(() => axiosInstance.get<VersionDetail>(`${base(kind, id)}/${number}`), 'Failed to load version'),
 
     /** Restores a version. Gives the item as it is now, and clears the public pages that show it. */
-    restore: async <T extends ArticleAdmin | FaqItemAdmin>(kind: VersionKind, id: number, number: number): Promise<T> => {
+    restore: async <T extends ArticleAdmin | FaqItemAdmin | BuildAdmin>(kind: VersionKind, id: number, number: number): Promise<T> => {
         const item = await request(() => axiosInstance.post<T>(`${base(kind, id)}/${number}/restore`), 'Failed to restore version');
         await revalidateTarget(TARGETS[kind]);
         return item;

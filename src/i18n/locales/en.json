@@ -348,7 +348,7 @@
       "copyFailed": "Could not copy. Select the address and copy it yourself."
     },
     "versions": {
-      "changesCard": "See the latest changes to articles and questions.",
+      "changesCard": "See the latest changes to articles, questions and computers.",
       "title": "Earlier versions",
       "restore": "Restore",
       "restoreConfirm": "Restore the version from {time}? Your current text is saved as a separate version.",
@@ -368,6 +368,11 @@
       "changesLoadFailed": "Could not load the changes. Reload the page.",
       "typeArticle": "Article",
       "typeFaq": "Question and answer",
+      "typeBuild": "Computer",
+      "partFallback": "Part #{id}",
+      "conditionFallback": "Condition #{id}",
+      "noCondition": "No condition",
+      "imageCount": "Images: {count}",
       "untitled": "Untitled",
       "open": "Open",
       "openItem": "Open {title}",
