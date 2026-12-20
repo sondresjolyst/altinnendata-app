@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
-import { ArrowTopRightOnSquareIcon, EyeIcon, LanguageIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowTopRightOnSquareIcon, EyeIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
@@ -23,6 +23,7 @@ import { articleEditors, BlockErrorsContext, MAX_BLOCKS, type BlockErrors } from
 import { useFormErrors, type FormErrors } from './articleErrors';
 import VersionHistory from '@/components/admin/VersionHistory';
 import Danger from '@/components/admin/Danger';
+import { TranslateButton, TranslateStatus, useTranslator, type TranslateRun } from '@/components/admin/TranslateButton';
 
 const LIMITS = { title: 200, summary: 300, slug: 160 } as const;
 
@@ -40,8 +41,6 @@ interface Draft {
 const emptyDraft = (): Draft => ({ title: '', summary: '', sections: [] });
 
 const hasContent = (draft: Draft) => draft.title.trim() !== '' || draft.summary.trim() !== '' || draft.sections.length > 0;
-
-const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
 /** What the form edits, as the draft stores it and as the unsaved check compares it. */
 interface FormValues {
@@ -153,17 +152,10 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [article]);
 
-    // The language being translated into, with how far it has come.
-    const [progress, setProgress] = useState<{ target: Locale; done: number; total: number } | null>(null);
-    const [translateResult, setTranslateResult] = useState<string | null>(null);
-    const [confirmingOverwrite, setConfirmingOverwrite] = useState(false);
-    const translation = useRef<AbortController | null>(null);
+    const translator = useTranslator();
 
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
-
-    // A translation still running when the form closes stops there.
-    useEffect(() => () => translation.current?.abort(), []);
 
     // Bumped each time errors are shown, so the first marked field scrolls into view once the tab has switched.
     const [shownErrors, setShownErrors] = useState(0);
@@ -277,37 +269,18 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
         else setProblem(text.saveFailed);
     };
 
-    const runTranslation = async (target: Locale) => {
-        const controller = new AbortController();
-        translation.current = controller;
-        setProgress({ target, done: 0, total: 0 });
-        setTranslateResult(null);
-        try {
-            const source = drafts[DEFAULT_LOCALE];
-            const { result, failed, total } = await translateArticle(
-                { locale: DEFAULT_LOCALE, ...source },
-                DEFAULT_LOCALE,
-                target,
-                { onProgress: (done, total) => setProgress({ target, done, total }), signal: controller.signal },
-            );
-            // When nothing was translated the result is only the Norwegian, so what was there stays.
-            if (total > 0 && failed === total) {
-                setTranslateResult(text.translateFailed);
-                return;
-            }
-            patchDraft(target, { title: result.title, summary: result.summary, sections: result.sections });
-            setTranslateResult(failed > 0 ? fillTemplate(text.translatedPartly, { n: String(failed) }) : text.translated);
-        } catch (err) {
-            if (!isAbort(err)) setTranslateResult(text.translateFailed);
-        } finally {
-            translation.current = null;
-            setProgress(null);
-        }
-    };
-
-    const translate = () => {
-        if (hasContent(draft)) setConfirmingOverwrite(true);
-        else void runTranslation(activeLocale);
+    const runTranslation = (target: Locale): TranslateRun => async (signal, onProgress) => {
+        const source = drafts[DEFAULT_LOCALE];
+        const { result, failed, total } = await translateArticle(
+            { locale: DEFAULT_LOCALE, ...source },
+            DEFAULT_LOCALE,
+            target,
+            { onProgress, signal },
+        );
+        // When nothing was translated the result is only the Norwegian, so what was there stays.
+        if (total > 0 && failed === total) return text.translateFailed;
+        patchDraft(target, { title: result.title, summary: result.summary, sections: result.sections });
+        return failed > 0 ? fillTemplate(text.translatedPartly, { n: String(failed) }) : text.translated;
     };
 
     const remove = async () => {
@@ -455,49 +428,28 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
             </div>
 
             <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <LocaleTabs
-                        locales={LOCALES}
-                        labels={LOCALE_LABELS}
-                        active={activeLocale}
-                        onChange={setActiveLocale}
-                        filled={Object.fromEntries(LOCALES.map(l => [l, drafts[l].title.trim() !== ''])) as Record<Locale, boolean>}
-                        notFilled={dict.admin.notFilled}
-                    />
-                    {(progress || activeLocale !== DEFAULT_LOCALE) && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {progress ? (
-                                <>
-                                    <span className="text-sm text-gray-700">
-                                        {progress.total > 0
-                                            ? fillTemplate(text.translating, { done: String(progress.done), total: String(progress.total) })
-                                            : dict.admin.translating}
-                                        {progress.target !== activeLocale && ` (${LOCALE_LABELS[progress.target]})`}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => translation.current?.abort()}
-                                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-50"
-                                    >
-                                        {text.cancel}
-                                    </button>
-                                </>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={translate}
-                                    disabled={!hasContent(drafts[DEFAULT_LOCALE])}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-3 py-1.5 text-xs hover:bg-gray-200 disabled:opacity-50"
-                                >
-                                    <LanguageIcon className="h-4 w-4" /> {text.translateFrom}
-                                </button>
-                            )}
-                        </div>
-                    )}
+                <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <LocaleTabs
+                            locales={LOCALES}
+                            labels={LOCALE_LABELS}
+                            active={activeLocale}
+                            onChange={setActiveLocale}
+                            filled={Object.fromEntries(LOCALES.map(l => [l, drafts[l].title.trim() !== ''])) as Record<Locale, boolean>}
+                            notFilled={dict.admin.notFilled}
+                        />
+                        <TranslateButton
+                            translator={translator}
+                            label={text.translateFrom}
+                            target={activeLocale}
+                            hidden={activeLocale === DEFAULT_LOCALE}
+                            disabled={!hasContent(drafts[DEFAULT_LOCALE])}
+                            willOverwrite={() => hasContent(draft)}
+                            run={runTranslation(activeLocale)}
+                        />
+                    </div>
+                    <TranslateStatus translator={translator} target={activeLocale} />
                 </div>
-                {activeLocale !== DEFAULT_LOCALE && translateResult && (
-                    <p role="status" className="text-sm text-gray-600">{translateResult}</p>
-                )}
 
                 {previewing ? (
                     <ArticlePreview
@@ -509,7 +461,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                     />
                 ) : (
                     // Read-only while a translation into this language runs, so nothing typed is overwritten.
-                    <fieldset disabled={progress?.target === activeLocale} className="min-w-0 space-y-4">
+                    <fieldset disabled={translator.runningTarget === activeLocale} className="min-w-0 space-y-4">
                         <TextInput
                             label={text.title}
                             maxLength={LIMITS.title}
@@ -566,24 +518,13 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                     <button
                         type="button"
                         onClick={save}
-                        disabled={saving || progress != null}
+                        disabled={saving || translator.running}
                         className="rounded-lg bg-primary text-primary-foreground font-semibold px-5 py-2 text-sm hover:brightness-95 disabled:opacity-60 transition"
                     >
                         {saving ? dict.common.saving : text.save}
                     </button>
                 </div>
             </div>
-
-            {confirmingOverwrite && (
-                <ConfirmDialog
-                    title={text.translateFrom}
-                    message={text.overwriteConfirm}
-                    confirmLabel={text.translate}
-                    strings={dialogStrings}
-                    onConfirm={() => { setConfirmingOverwrite(false); void runTranslation(activeLocale); }}
-                    onClose={() => setConfirmingOverwrite(false)}
-                />
-            )}
 
             {confirmingClose && (
                 <Danger>

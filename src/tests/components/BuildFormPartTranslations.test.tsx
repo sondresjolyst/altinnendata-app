@@ -97,7 +97,7 @@ describe('the parts list in each language', () => {
 
         await user.click(await screen.findByRole('button', { name: dict.admin.translate }));
         await waitFor(() => expect(translateTexts).toHaveBeenCalledTimes(1));
-        expect(translateTexts).toHaveBeenCalledWith(['Vannkjøling', 'Med RGB'], 'no', 'en');
+        expect(translateTexts).toHaveBeenCalledWith(['Vannkjøling', 'Med RGB'], 'no', 'en', expect.any(AbortSignal));
 
         await user.click(screen.getByRole('button', { name: dict.common.save }));
         await waitFor(() => expect(updateBuild).toHaveBeenCalled());
@@ -117,7 +117,7 @@ describe('the parts list in each language', () => {
 
         await user.click(await screen.findByRole('button', { name: dict.admin.translate }));
         await waitFor(() => expect(translateTexts).toHaveBeenCalledTimes(1));
-        expect(translateTexts).toHaveBeenCalledWith(['Testet'], 'no', 'en');
+        expect(translateTexts).toHaveBeenCalledWith(['Testet'], 'no', 'en', expect.any(AbortSignal));
 
         await user.click(screen.getByRole('button', { name: dict.common.save }));
         await waitFor(() => expect(updateBuild).toHaveBeenCalled());

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
-import { CheckIcon, LanguageIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { CheckIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import ComponentService, { CategoryTree, ComponentCategory, ComponentManufacturer, ComponentPart } from '@/services/componentService';
 import { TextArea, TextInput } from '@sjolystinnovation/app-kit/ui';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
@@ -10,6 +10,7 @@ import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/conf
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import TranslationService from '@/services/translationService';
 import { EMPTY_PART_TEXT, type PartText, type PartTexts, toPartTexts, toPartTranslations } from '@/lib/partText';
+import { TranslateButton, TranslateStatus, useTranslator, type TranslateRun } from '@/components/admin/TranslateButton';
 
 interface PartDraft {
     categoryId: number | '';
@@ -46,60 +47,71 @@ type PartChanges = Partial<PartDraft> | ((latest: PartDraft) => Partial<PartDraf
 const applyChanges = (draft: PartDraft, changes: PartChanges): PartDraft =>
     ({ ...draft, ...(typeof changes === 'function' ? changes(draft) : changes) });
 
-function PartFields({ draft, onChange, categories, manufacturers }: {
+function PartFields({ draft, onChange, onTranslatingChange, categories, manufacturers }: {
     draft: PartDraft;
     /** Takes the changes, or a function that makes them from the latest draft. */
     onChange: (changes: PartChanges) => void;
+    /** Told when a translation starts and when it ends, so the part is not saved halfway. */
+    onTranslatingChange: (translating: boolean) => void;
     categories: ComponentCategory[];
     manufacturers: ComponentManufacturer[];
 }) {
     const { dict } = useDictionary();
     const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
-    const [translating, setTranslating] = useState(false);
+    const translator = useTranslator();
+    const { running } = translator;
     const text = textIn(draft, activeLocale);
+    // The languages a run writes into are read-only while it goes on, so nothing typed there is overwritten.
+    const locked = running && translator.runningSource !== activeLocale;
+
+    useEffect(() => {
+        if (!running) return;
+        onTranslatingChange(true);
+        return () => onTranslatingChange(false);
+    }, [running, onTranslatingChange]);
     const fallback = activeLocale === DEFAULT_LOCALE ? undefined : textIn(draft, DEFAULT_LOCALE);
 
+    const targets = LOCALES.filter(locale => locale !== activeLocale);
+    // An empty field is not sent, so it never clears the text the other locale already has.
+    const fields = (['name', 'details'] as const).filter(field => text[field].trim() !== '');
+
+    /** True when another locale already has text in a field the translation fills. */
+    const overwritesText = () => targets.some(target => fields.some(field => textIn(draft, target)[field].trim() !== ''));
+
     // Fills the other locales from the one on screen, as the build form does.
-    const translate = async () => {
-        const targets = LOCALES.filter(locale => locale !== activeLocale);
-        // An empty field is not sent, so it never clears the text the other locale already has.
-        const fields = (['name', 'details'] as const).filter(field => text[field].trim() !== '');
+    const translate: TranslateRun = async signal => {
         const source = fields.map(field => text[field].trim());
-        setTranslating(true);
-        try {
-            for (const target of targets) {
-                const translated = await TranslationService.translateTexts(source, activeLocale, target);
-                const changes: Partial<PartText> = Object.fromEntries(fields.map((field, n) => [field, translated[n]]));
-                // Applied to the latest draft, so what was typed while the request ran is kept.
-                onChange(latest => withText(latest, target, changes));
-            }
-            toast.success(dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', ')));
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : dict.admin.translateFailed);
-        } finally {
-            setTranslating(false);
+        for (const target of targets) {
+            const translated = await TranslationService.translateTexts(source, activeLocale, target, signal);
+            const changes: Partial<PartText> = Object.fromEntries(fields.map((field, n) => [field, translated[n]]));
+            // Applied to the latest draft, so what was typed while the request ran is kept.
+            onChange(latest => withText(latest, target, changes));
         }
+        return dict.admin.translated.replace('{locales}', targets.map(l => LOCALE_LABELS[l]).join(', '));
     };
 
     return (
         <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <LocaleTabs
-                    locales={LOCALES}
-                    labels={LOCALE_LABELS}
-                    active={activeLocale}
-                    onChange={setActiveLocale}
-                    filled={Object.fromEntries(LOCALES.map(l => [l, textIn(draft, l).name.trim() !== '' || textIn(draft, l).details.trim() !== ''])) as Record<Locale, boolean>}
-                    notFilled={dict.admin.notFilled}
-                />
-                <button
-                    type="button"
-                    onClick={translate}
-                    disabled={translating || text.name.trim() === ''}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-3 py-1.5 text-xs hover:bg-gray-200 disabled:opacity-50"
-                >
-                    <LanguageIcon className="h-4 w-4" /> {translating ? dict.admin.translating : dict.admin.translate}
-                </button>
+            <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <LocaleTabs
+                        locales={LOCALES}
+                        labels={LOCALE_LABELS}
+                        active={activeLocale}
+                        onChange={setActiveLocale}
+                        filled={Object.fromEntries(LOCALES.map(l => [l, textIn(draft, l).name.trim() !== '' || textIn(draft, l).details.trim() !== ''])) as Record<Locale, boolean>}
+                        notFilled={dict.admin.notFilled}
+                    />
+                    <TranslateButton
+                        translator={translator}
+                        label={dict.admin.translate}
+                        source={activeLocale}
+                        disabled={text.name.trim() === ''}
+                        willOverwrite={overwritesText}
+                        run={translate}
+                    />
+                </div>
+                <TranslateStatus translator={translator} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -129,6 +141,7 @@ function PartFields({ draft, onChange, categories, manufacturers }: {
                     label={dict.admin.name}
                     value={text.name}
                     placeholder={fallback?.name}
+                    disabled={locked}
                     onChange={e => onChange(withText(draft, activeLocale, { name: e.target.value }))}
                 />
             </div>
@@ -137,6 +150,7 @@ function PartFields({ draft, onChange, categories, manufacturers }: {
                 label={dict.admin.details}
                 value={text.details}
                 placeholder={fallback?.details}
+                disabled={locked}
                 onChange={e => onChange(withText(draft, activeLocale, { details: e.target.value }))}
             />
         </>
@@ -185,6 +199,9 @@ export default function AdminComponentsPage() {
     const [newPart, setNewPart] = useState<PartDraft>(EMPTY_PART);
     const [editingPartId, setEditingPartId] = useState<number | null>(null);
     const [editPart, setEditPart] = useState<PartDraft>(EMPTY_PART);
+    // Whether a translation of the new part, or of the part being edited, is running.
+    const [translatingNew, setTranslatingNew] = useState(false);
+    const [translatingEdit, setTranslatingEdit] = useState(false);
 
     // Leaves `loading` alone: the first render already shows the spinner, and an effect must not set state synchronously.
     const load = useCallback(() => {
@@ -478,6 +495,7 @@ export default function AdminComponentsPage() {
                                                 <PartFields
                                                     draft={editPart}
                                                     onChange={changes => setEditPart(prev => applyChanges(prev, changes))}
+                                                    onTranslatingChange={setTranslatingEdit}
                                                     categories={categories}
                                                     manufacturers={manufacturers}
                                                 />
@@ -490,7 +508,8 @@ export default function AdminComponentsPage() {
                                                     </button>
                                                     <button
                                                         onClick={() => savePart(part.id)}
-                                                        className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-4 py-1.5 text-sm hover:bg-gray-200"
+                                                        disabled={translatingEdit}
+                                                        className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-4 py-1.5 text-sm hover:bg-gray-200 disabled:opacity-50"
                                                     >
                                                         <CheckIcon className="h-4 w-4" /> {dict.common.save}
                                                     </button>
@@ -534,11 +553,12 @@ export default function AdminComponentsPage() {
                     <PartFields
                         draft={newPart}
                         onChange={changes => setNewPart(prev => applyChanges(prev, changes))}
+                        onTranslatingChange={setTranslatingNew}
                         categories={categories}
                         manufacturers={manufacturers}
                     />
                     <div className="flex justify-end">
-                        <button onClick={addPart} className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-4 py-2 text-sm hover:bg-gray-200">
+                        <button onClick={addPart} disabled={translatingNew} className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 text-gray-700 font-medium px-4 py-2 text-sm hover:bg-gray-200 disabled:opacity-50">
                             <PlusIcon className="h-4 w-4" /> {dict.admin.addPart}
                         </button>
                     </div>
