@@ -9,6 +9,8 @@ import { localeHref } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDateTime } from '@/lib/format';
 
+const PAGES: Record<string, string> = { faq: 'faq', build: 'builds' };
+
 export default function AdminChangesPage() {
     const { locale, dict } = useDictionary();
     const text = dict.admin.versions;
@@ -27,7 +29,6 @@ export default function AdminChangesPage() {
     }, []);
 
     // The list page of the item, which opens its edit view on arrival.
-    const PAGES: Record<string, string> = { faq: 'faq', build: 'builds' };
     const editHref = (change: ContentChange) =>
         localeHref(locale, `/admin/${PAGES[change.entityType] ?? 'articles'}?edit=${change.entityId}`);
     const typeLabel = (change: ContentChange) =>

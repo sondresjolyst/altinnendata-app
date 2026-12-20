@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ConfirmDialog, fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import VersionService, { type VersionDetail, type VersionEntry, type VersionKind } from '@/services/versionService';
+import VersionService, { type VersionDetail, type VersionEntry, type VersionKind, RESTORE_FALLBACK } from '@/services/versionService';
 import type { ArticleAdmin } from '@/services/articleService';
 import type { FaqItemAdmin } from '@/services/faqService';
 import type { BuildAdmin } from '@/services/buildService';
@@ -91,7 +91,8 @@ export default function VersionHistory<T extends ArticleAdmin | FaqItemAdmin | B
             restored = await VersionService.restore<T>(kind, id, restoring.number);
         } catch (err) {
             // The API says why a computer cannot be restored, for instance while a customer is checking it out.
-            toast.error(kind === 'build' && err instanceof Error && err.message ? err.message : text.restoreFailed);
+            // Any other failure gets the generic text.
+            toast.error(kind === 'build' && err instanceof Error && err.message && err.message !== RESTORE_FALLBACK ? err.message : text.restoreFailed);
         } finally {
             setBusy(false);
             setRestoring(null);

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { ArrowDownTrayIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
@@ -152,7 +152,8 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
     };
     // The values as last loaded or restored. The form is dirty while it differs from them.
     const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
-    const dirty = JSON.stringify(values) !== baseline;
+    const valuesJson = JSON.stringify(values);
+    const dirty = valuesJson !== baseline;
 
     const draft = useFormDraft(sessionConfig, {
         owner: session?.user?.id,
@@ -178,6 +179,16 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
         imageIds: setImageIds,
     };
 
+    const justRestored = useRef(false);
+    useEffect(() => {
+        if (justRestored.current && valuesJson === baseline) {
+            justRestored.current = false;
+            draft.clear();
+        }
+        // Runs when the values or the baseline change. `draft` and `values` are read as of that render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [baseline, valuesJson]);
+
     /** Loads a restored version into the form, as if it had just been opened. */
     const loadRestored = (restored: BuildAdmin) => {
         const next = valuesOf(restored);
@@ -189,6 +200,8 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
         setPartsMissing(false);
         draft.clear();
         draft.dismiss();
+        // `clear` only knows the values of this render. The effect below clears again once the restored ones are on screen.
+        justRestored.current = true;
         onRestored?.();
     };
 

@@ -6,7 +6,7 @@ import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatDateTime } from '@/lib/format';
 import type { BuildNames } from '@/components/admin/VersionSnapshot';
-import type { VersionEntry } from '@/services/versionService';
+import { RESTORE_FALLBACK, type VersionEntry } from '@/services/versionService';
 
 const text = getDictionary('no').admin.versions;
 
@@ -224,6 +224,15 @@ describe('VersionHistory', () => {
             fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
             await waitFor(() => expect(onRestored).toHaveBeenCalledWith(restored));
             expect(versions.restore).toHaveBeenCalledWith('build', 7, 1);
+        });
+
+        it('shows the generic text when the restore fails without a reason from the API', async () => {
+            versions.restore.mockRejectedValue(new Error(RESTORE_FALLBACK));
+            renderHistory({ kind: 'build' });
+            await open();
+            fireEvent.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: text.restore }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.restoreFailed));
         });
 
         it('shows the message of the API when a restore is refused', async () => {

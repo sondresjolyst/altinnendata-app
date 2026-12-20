@@ -34,6 +34,11 @@ export interface ContentChange extends VersionEntry {
 const PATHS: Record<VersionKind, string> = { article: 'articles', faq: 'faq', build: 'builds' };
 const TARGETS = { article: REVALIDATE_TARGETS.articles, faq: REVALIDATE_TARGETS.faq, build: REVALIDATE_TARGETS.builds } as const;
 
+/** The message of a restore that failed without a reason from the API. The editor shows its own text for it. */
+export const RESTORE_FALLBACK = 'Failed to restore version';
+// On a 5xx the body may come from a proxy, so only the fallback counts.
+const SERVER_ERRORS = { 500: RESTORE_FALLBACK, 502: RESTORE_FALLBACK, 503: RESTORE_FALLBACK, 504: RESTORE_FALLBACK };
+
 const base = (kind: VersionKind, id: number) => `/${PATHS[kind]}/${id}/versions`;
 
 const VersionService = {
@@ -45,7 +50,7 @@ const VersionService = {
 
     /** Restores a version. Gives the item as it is now, and clears the public pages that show it. */
     restore: async <T extends ArticleAdmin | FaqItemAdmin | BuildAdmin>(kind: VersionKind, id: number, number: number): Promise<T> => {
-        const item = await request(() => axiosInstance.post<T>(`${base(kind, id)}/${number}/restore`), 'Failed to restore version');
+        const item = await request(() => axiosInstance.post<T>(`${base(kind, id)}/${number}/restore`), RESTORE_FALLBACK, SERVER_ERRORS);
         await revalidateTarget(TARGETS[kind]);
         return item;
     },
