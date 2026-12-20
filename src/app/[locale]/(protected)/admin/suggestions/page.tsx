@@ -83,6 +83,11 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
                 return;
             }
             setBusy(false);
+            // The computer was saved at the same moment. The suggestion still waits, so the admin can try again.
+            if (apiErrorCode(err) === 'suggestionBusy') {
+                toast.error(text.approveFailed);
+                return;
+            }
             const fieldErrors = apiFieldErrors(err);
             if (fieldErrors) setErrors([...new Set(Object.values(fieldErrors).flat())]);
             // The API's reason, such as a class, condition or part that was deleted since.
