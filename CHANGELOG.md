@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.24.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.23.0...v1.24.0) (2026-12-20)
+
+
+### Features
+
+* **admin:** hide the VAT threshold panel once the business is VAT registered ([#312](https://github.com/sondresjolyst/altinnendata-app/issues/312)) ([e0896a8](https://github.com/sondresjolyst/altinnendata-app/commit/e0896a8b2ba66819a9c0f19a6652c8456e578315))
+* **admin:** review computer suggestions and restore earlier versions of a computer ([#315](https://github.com/sondresjolyst/altinnendata-app/issues/315)) ([b176bb7](https://github.com/sondresjolyst/altinnendata-app/commit/b176bb75325c10a69263efbcd637e8a77c0c4a6d))
+* **admin:** translate page sections from Norwegian ([#309](https://github.com/sondresjolyst/altinnendata-app/issues/309)) ([8d7eeac](https://github.com/sondresjolyst/altinnendata-app/commit/8d7eeacec003f1243e17ea6efee6503b654a99fa))
+
+
+### Bug Fixes
+
+* **admin:** ask before translations overwrite text, with one shared translate button ([#314](https://github.com/sondresjolyst/altinnendata-app/issues/314)) ([f86ca2a](https://github.com/sondresjolyst/altinnendata-app/commit/f86ca2a5e3b90fc000690338e5cf4ad8218b34dd))
+* **admin:** list the FAQ picks in the language of the tab being edited ([#311](https://github.com/sondresjolyst/altinnendata-app/issues/311)) ([b72ee7b](https://github.com/sondresjolyst/altinnendata-app/commit/b72ee7b1c583fdc6eb443b9f72d86d30c6770183))
+* **admin:** show the suggestions title once and ask to retry a busy approval ([#316](https://github.com/sondresjolyst/altinnendata-app/issues/316)) ([8c6d896](https://github.com/sondresjolyst/altinnendata-app/commit/8c6d8965e206d28c1539686bf57dc5a303778bc6))
+
 ## [1.23.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.22.0...v1.23.0) (2026-12-20)
 
 
