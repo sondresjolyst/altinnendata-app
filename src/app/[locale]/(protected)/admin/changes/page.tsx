@@ -49,13 +49,15 @@ export default function AdminChangesPage() {
                         </p>
                         {change.summary && <p className="text-xs text-gray-500 break-words">{change.summary}</p>}
                     </div>
-                    <Link
-                        href={editHref(change)}
-                        aria-label={fillTemplate(text.openItem, { title: change.title || text.untitled })}
-                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50"
-                    >
-                        {text.open}
-                    </Link>
+                    {change.title && (
+                        <Link
+                            href={editHref(change)}
+                            aria-label={fillTemplate(text.openItem, { title: change.title })}
+                            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+                        >
+                            {text.open}
+                        </Link>
+                    )}
                 </li>
             ))}
         </ul>

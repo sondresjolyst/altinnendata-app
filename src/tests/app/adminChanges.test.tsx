@@ -62,6 +62,14 @@ describe('the recent changes page', () => {
         expect(within(faq).getByRole('link')).toHaveAttribute('href', '/no/admin/faq?edit=4');
     });
 
+    it('shows an untitled row without an open link when the item was deleted', async () => {
+        versions.changes.mockResolvedValue([change({ title: null })]);
+        view();
+        const item = await screen.findByRole('listitem');
+        expect(item).toHaveTextContent(text.untitled);
+        expect(within(item).queryByRole('link')).not.toBeInTheDocument();
+    });
+
     it('says so when nothing has changed', async () => {
         versions.changes.mockResolvedValue([]);
         view();
