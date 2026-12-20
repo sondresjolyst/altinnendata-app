@@ -124,6 +124,18 @@ describe('the admin FAQ page', () => {
         expect(within(link).getByText(text.card)).toBeInTheDocument();
         expect(await within(link).findByText(dict.admin.articlesForm.cardCount.replace('{n}', '3'))).toBeInTheDocument();
     });
+
+    it('has cards on the overview for the AI connection and the recent changes', async () => {
+        admin.getStats.mockResolvedValue({ articles: 4, faq: 3 });
+        render(withLocale(<AdminOverview />));
+        const ai = screen.getByRole('link', { name: new RegExp(dict.admin.ai.title) });
+        expect(ai).toHaveAttribute('href', '/no/admin/ai');
+        expect(within(ai).getByText(dict.admin.ai.card)).toBeInTheDocument();
+        const changes = screen.getByRole('link', { name: new RegExp(dict.admin.versions.changesTitle) });
+        expect(changes).toHaveAttribute('href', '/no/admin/changes');
+        expect(within(changes).getByText(dict.admin.versions.changesCard)).toBeInTheDocument();
+        await screen.findAllByText(dict.admin.articlesForm.cardCount.replace('{n}', '3'));
+    });
 });
 
 const versionService = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), restore: vi.fn() }));

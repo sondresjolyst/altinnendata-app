@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CpuChipIcon, Cog6ToothIcon, DocumentTextIcon, QuestionMarkCircleIcon, Squares2X2Icon, PresentationChartLineIcon, CheckBadgeIcon, TagIcon, UsersIcon, ScaleIcon, WrenchScrewdriverIcon, ShoppingBagIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
+import { CpuChipIcon, Cog6ToothIcon, DocumentTextIcon, QuestionMarkCircleIcon, Squares2X2Icon, PresentationChartLineIcon, CheckBadgeIcon, TagIcon, UsersIcon, ScaleIcon, WrenchScrewdriverIcon, ShoppingBagIcon, ChatBubbleLeftRightIcon, SparklesIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { localeHref } from '@/i18n/config';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
@@ -35,6 +35,8 @@ export default function AdminOverview() {
         { href: '/admin/builds', icon: CpuChipIcon, title: dict.admin.builds, text: dict.admin.cardBuilds },
         { href: '/admin/articles', icon: DocumentTextIcon, title: dict.admin.articles, text: dict.admin.articlesForm.card, badge: articleCount != null ? fillTemplate(dict.admin.articlesForm.cardCount, { n: String(articleCount) }) : undefined, badgeTone: 'gray' },
         { href: '/admin/faq', icon: QuestionMarkCircleIcon, title: dict.admin.faq.title, text: dict.admin.faq.card, badge: faqCount != null ? fillTemplate(dict.admin.articlesForm.cardCount, { n: String(faqCount) }) : undefined, badgeTone: 'gray' },
+        { href: '/admin/ai', icon: SparklesIcon, title: dict.admin.ai.title, text: dict.admin.ai.card },
+        { href: '/admin/changes', icon: ClockIcon, title: dict.admin.versions.changesTitle, text: dict.admin.versions.changesCard },
         { href: '/admin/shop', icon: ShoppingBagIcon, title: dict.admin.shop.title, text: dict.admin.shop.card },
         { href: '/admin/enquiries', icon: ChatBubbleLeftRightIcon, title: dict.admin.enquiries.title, text: dict.admin.enquiries.card, badge: newEnquiries > 0 ? fillTemplate(dict.admin.enquiries.cardNew, { n: String(newEnquiries) }) : undefined },
         { href: '/admin/components', icon: WrenchScrewdriverIcon, title: dict.admin.components, text: dict.admin.cardComponents },
