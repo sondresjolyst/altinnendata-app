@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.19.0...v1.20.0) (2026-12-20)
+
+
+### Features
+
+* **admin:** add overview cards for the AI connection and recent changes ([#299](https://github.com/sondresjolyst/altinnendata-app/issues/299)) ([13fdc3f](https://github.com/sondresjolyst/altinnendata-app/commit/13fdc3faa5aa7e8d73e01776b883e08d040e035f))
+
 ## [1.19.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.18.0...v1.19.0) (2026-12-20)
 
 
