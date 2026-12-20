@@ -8,6 +8,7 @@ import { nbEmailStatsPanelStrings, nbStatHistoryChartStrings } from '@sjolystinn
 import { formatPrice } from '@/lib/format';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import VatThresholdPanel from '@/components/shop/VatThresholdPanel';
+import SettingsService from '@/services/settingsService';
 
 function formatBytes(n: number): string {
     if (n <= 0) return '0 B';
@@ -20,10 +21,14 @@ export default function AdminStatsPage() {
     const { dict, locale } = useDictionary();
     const [stats, setStats] = useState<AdminStats | null>(null);
     const [history, setHistory] = useState<DailyStat[]>([]);
+    // Null until the settings load. A registered business has acted on the threshold, so the panel goes away.
+    const [vatRegistered, setVatRegistered] = useState<boolean | null>(null);
 
     useEffect(() => {
         AdminService.getStats().then(setStats).catch(err => toast.error(err instanceof Error ? err.message : dict.admin.statsLoadFailed));
         AdminService.getStatsHistory().then(setHistory).catch(() => { });
+        // Without the settings the threshold may still matter, so the panel shows.
+        SettingsService.get().then(s => setVatRegistered(s.vatRegistered)).catch(() => setVatRegistered(false));
     }, [dict.admin.statsLoadFailed]);
 
     // An API that predates the sales fields sends none of them; show a dash rather than NaN.
@@ -102,7 +107,7 @@ export default function AdminStatsPage() {
                 </div>
             </div>
 
-            <VatThresholdPanel />
+            {vatRegistered === false && <VatThresholdPanel />}
 
             <div className="grid sm:grid-cols-2 gap-4">
                 <div className="rounded-2xl border border-gray-200 p-5">
