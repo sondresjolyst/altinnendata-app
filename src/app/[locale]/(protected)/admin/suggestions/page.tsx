@@ -20,6 +20,11 @@ const STATUS_TONES: Record<BuildSuggestion['status'], string> = {
     outdated: 'bg-gray-100 text-gray-600',
 };
 
+/** The text for an outdated reason. The API sends a code for the reasons it knows, and other text as it is. */
+function outdatedText(reason: string, reasons: Record<string, string>) {
+    return Object.hasOwn(reasons, reason) ? reasons[reason] : reason;
+}
+
 /** How an approve or reject that the API refused ended, for the page to report and reload. */
 type Refusal = { kind: 'outdated'; suggestion: BuildSuggestion; message: string } | { kind: 'decided' };
 
@@ -60,21 +65,23 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         return false;
     };
 
+    // After a decision, or a refusal that decided the suggestion, the buttons stay off. The reload that
+    // follows takes the card away, and a second click in the meantime would only be refused.
     const approve = async () => {
         setBusy(true);
         setErrors([]);
         try {
             await BuildSuggestionService.approve(suggestion.id);
-            toast.success(text.approved);
-            onDone();
         } catch (err) {
             if (refused(err)) return;
+            setBusy(false);
             const fieldErrors = apiFieldErrors(err);
             if (fieldErrors) setErrors([...new Set(Object.values(fieldErrors).flat())]);
             else toast.error(text.approveFailed);
-        } finally {
-            setBusy(false);
+            return;
         }
+        toast.success(text.approved);
+        onDone();
     };
 
     const reject = async () => {
@@ -82,13 +89,14 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         setErrors([]);
         try {
             await BuildSuggestionService.reject(suggestion.id);
-            toast.success(text.rejected);
-            onDone();
         } catch (err) {
-            if (!refused(err)) toast.error(text.rejectFailed);
-        } finally {
+            if (refused(err)) return;
             setBusy(false);
+            toast.error(text.rejectFailed);
+            return;
         }
+        toast.success(text.rejected);
+        onDone();
     };
 
     const titleId = `suggestion-${suggestion.id}-title`;
@@ -117,7 +125,7 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
 
             {suggestion.status === 'outdated' && (
                 <p className="text-sm text-gray-500">
-                    {suggestion.outdatedReason ? `${suggestion.outdatedReason} ` : ''}
+                    {suggestion.outdatedReason ? `${outdatedText(suggestion.outdatedReason, text.outdatedReasons)} ` : ''}
                     {fillTemplate(text.askAgain, { client: suggestion.clientName })}
                 </p>
             )}
@@ -233,7 +241,7 @@ export default function AdminSuggestionsPage() {
             .catch(() => refusal.message);
         setNotice({
             variant: 'warning',
-            message: fillTemplate(text.outdated, { title: suggestion.buildTitle, reason, client: suggestion.clientName }).replace(/ {2,}/g, ' '),
+            message: fillTemplate(text.outdated, { title: suggestion.buildTitle, reason: outdatedText(reason, text.outdatedReasons), client: suggestion.clientName }).replace(/ {2,}/g, ' '),
         });
     };
 

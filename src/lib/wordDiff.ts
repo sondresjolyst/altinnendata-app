@@ -21,12 +21,24 @@ function push(parts: DiffPart[], type: DiffPart['type'], text: string) {
  * replaced, the removed text comes before the added text.
  */
 export function wordDiff(before: string, after: string): DiffPart[] {
-    const a = tokens(before);
-    const b = tokens(after);
+    const allA = tokens(before);
+    const allB = tokens(after);
+    // The words both texts start and end with are kept out of the table, so a small edit in a long text stays small.
+    let start = 0;
+    while (start < allA.length && start < allB.length && allA[start] === allB[start]) start++;
+    let end = 0;
+    while (end < allA.length - start && end < allB.length - start
+        && allA[allA.length - 1 - end] === allB[allB.length - 1 - end]) end++;
+    const a = allA.slice(start, allA.length - end);
+    const b = allB.slice(start, allB.length - end);
+
     const parts: DiffPart[] = [];
+    if (start > 0) parts.push({ type: 'same', text: allA.slice(0, start).join('') });
+    const suffix = allA.slice(allA.length - end).join('');
     if (a.length * b.length > MAX_CELLS) {
-        if (before) parts.push({ type: 'del', text: before });
-        if (after) parts.push({ type: 'ins', text: after });
+        if (a.length > 0) push(parts, 'del', a.join(''));
+        if (b.length > 0) push(parts, 'ins', b.join(''));
+        if (suffix) push(parts, 'same', suffix);
         return parts;
     }
 
@@ -56,5 +68,6 @@ export function wordDiff(before: string, after: string): DiffPart[] {
     }
     while (i < a.length) push(parts, 'del', a[i++]);
     while (j < b.length) push(parts, 'ins', b[j++]);
+    if (suffix) push(parts, 'same', suffix);
     return parts;
 }

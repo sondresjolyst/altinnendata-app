@@ -65,6 +65,18 @@ describe('wordDiff', () => {
             { type: 'same', text: ' PC' },
         ]);
     });
+
+    it('keeps the word marks in a long text with a small change', () => {
+        const words = Array.from({ length: 1400 }, (_, i) => `ord${i}`);
+        const before = words.join(' ');
+        const after = words.map((word, i) => (i === 700 ? 'nytt' : word)).join(' ');
+        expect(before.length).toBeGreaterThan(8000);
+
+        const parts = wordDiff(before, after);
+        expect(parts.filter(part => part.type !== 'same')).toEqual([{ type: 'del', text: 'ord700' }, { type: 'ins', text: 'nytt' }]);
+        expect(parts.filter(part => part.type !== 'ins').map(part => part.text).join('')).toBe(before);
+        expect(parts.filter(part => part.type !== 'del').map(part => part.text).join('')).toBe(after);
+    });
 });
 
 describe('SuggestionDiff', () => {
@@ -147,6 +159,27 @@ describe('SuggestionDiff', () => {
         expect(within(parts).getByText(text.partAdded).parentElement!.querySelector('ins')).toHaveTextContent('Wi-Fi-kort, Intel AX210 (brukt)');
         expect(within(parts).getByText(text.partRemoved).parentElement!.querySelector('del')).toHaveTextContent('Strømforsyning, Corsair 650 W (brukt)');
         expect(parts).not.toHaveTextContent('16 GB DDR4');
+    });
+
+    it('shows unrelated lines without a category as removed and added, not changed', () => {
+        const free = (name: string) => part({ componentCategoryId: null, categoryKey: null, categoryName: null, condition: null, name });
+        view(build({ components: [free('RGB-vifter')] }), build({ components: [free('Ekstra SSD-brakett')] }));
+
+        const parts = row(text.fields.parts);
+        expect(within(parts).queryByText(text.partChanged)).not.toBeInTheDocument();
+        expect(within(parts).getByText(text.partRemoved).parentElement!.querySelector('del')).toHaveTextContent('RGB-vifter');
+        expect(within(parts).getByText(text.partAdded).parentElement!.querySelector('ins')).toHaveTextContent('Ekstra SSD-brakett');
+    });
+
+    it('reports a new part order next to other part changes', () => {
+        const a = part({ id: 11 });
+        const b = part({ id: 12, categoryKey: 'ram', categoryName: 'Minne', name: '16 GB DDR4', sortOrder: 1 });
+        const added = part({ categoryKey: 'wifi', categoryName: 'Wi-Fi-kort', name: 'Intel AX210', sortOrder: 2 });
+        view(build({ components: [a, b] }), build({ components: [{ ...b, id: 0, sortOrder: 0 }, { ...a, id: 0, sortOrder: 1 }, added] }));
+
+        const parts = row(text.fields.parts);
+        expect(within(parts).getByText(text.partAdded)).toBeInTheDocument();
+        expect(within(parts).getByText(text.partsReordered)).toBeInTheDocument();
     });
 
     it('says when the parts only moved', () => {

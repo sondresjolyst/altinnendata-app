@@ -41,14 +41,17 @@ const translationSignature = (part: BuildComponent) => JSON.stringify(
     [...part.translations].sort((x, y) => x.locale.localeCompare(y.locale)).map(t => [t.locale, t.name ?? '', t.details ?? '']),
 );
 
-/** Lines of the same category are taken as the same slot in the computer, such as its graphics card. */
-const partSlot = (part: BuildComponent) => part.categoryKey ?? (part.componentCategoryId != null ? `#${part.componentCategoryId}` : '');
+/**
+ * Lines of the same category are taken as the same slot in the computer, such as its graphics card. A line
+ * without a category has no slot, so it is never paired with another one.
+ */
+const partSlot = (part: BuildComponent) => part.categoryKey ?? (part.componentCategoryId != null ? `#${part.componentCategoryId}` : null);
 
 export interface PartChanges {
     changed: [BuildComponent, BuildComponent][];
     added: BuildComponent[];
     removed: BuildComponent[];
-    /** True when the lines are all the same, in another order. */
+    /** True when the lines found in both lists are in another order. */
     reordered: boolean;
 }
 
@@ -60,6 +63,7 @@ export interface PartChanges {
 export function compareParts(current: BuildComponent[], proposed: BuildComponent[]): PartChanges {
     const freeCurrent = [...current];
     const freeProposed = [...proposed];
+    const pairs = new Map<BuildComponent, BuildComponent>();
     const take = (list: BuildComponent[], match: (part: BuildComponent) => boolean) => {
         const index = list.findIndex(match);
         return index < 0 ? null : list.splice(index, 1)[0];
@@ -67,21 +71,28 @@ export function compareParts(current: BuildComponent[], proposed: BuildComponent
 
     for (const part of current) {
         const signature = partSignature(part);
-        if (take(freeProposed, p => partSignature(p) === signature)) freeCurrent.splice(freeCurrent.indexOf(part), 1);
+        const match = take(freeProposed, p => partSignature(p) === signature);
+        if (match) {
+            freeCurrent.splice(freeCurrent.indexOf(part), 1);
+            pairs.set(part, match);
+        }
     }
 
     const changed: [BuildComponent, BuildComponent][] = [];
     for (const part of [...freeCurrent]) {
         const slot = partSlot(part);
+        if (slot === null) continue;
         const match = take(freeProposed, p => partSlot(p) === slot);
         if (match) {
             freeCurrent.splice(freeCurrent.indexOf(part), 1);
             changed.push([part, match]);
+            pairs.set(part, match);
         }
     }
 
-    const unchanged = changed.length === 0 && freeCurrent.length === 0 && freeProposed.length === 0;
-    const reordered = unchanged && current.map(partSignature).join('\n') !== proposed.map(partSignature).join('\n');
+    // The paired lines, in the order they have now, should keep that order in the suggestion.
+    const places = current.filter(part => pairs.has(part)).map(part => proposed.indexOf(pairs.get(part)!));
+    const reordered = places.some((place, i) => i > 0 && place < places[i - 1]);
     return { changed, added: freeProposed, removed: freeCurrent, reordered };
 }
 

@@ -375,6 +375,10 @@
       "approved": "The suggestion is approved. The computer is updated.",
       "rejected": "The suggestion is rejected.",
       "outdated": "The suggestion for “{title}” was not approved. {reason} Ask {client} to make a new suggestion.",
+      "outdatedReasons": {
+        "held": "The computer is in an active checkout.",
+        "changed": "The computer was changed after the suggestion was made."
+      },
       "decided": "The suggestion has already been handled. The list is updated.",
       "invalid": "The suggestion cannot be approved because it has errors. Ask {client} to fix these:",
       "approveFailed": "Could not approve the suggestion. Try again.",

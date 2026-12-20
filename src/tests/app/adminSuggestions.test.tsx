@@ -86,7 +86,7 @@ describe('the Forslag page', () => {
             buildTitle: 'Gaming-PC med RTX 2060',
             status: 'outdated',
             reason: 'Prisen er satt ned med 1 000 kr.',
-            outdatedReason: 'Datamaskinen er endret etter at forslaget ble laget.',
+            outdatedReason: 'changed',
         }), suggestion({ id: 3, status: 'approved', buildTitle: 'Kontor-PC' })]);
         service.count.mockResolvedValue(1);
         service.get.mockResolvedValue({ suggestion: suggestion(), current: build(), proposed: build({ priceNok: 13490 }) });
@@ -133,6 +133,44 @@ describe('the Forslag page', () => {
         expect(screen.getByRole('button', { name: 'Venter (0)' })).toBeInTheDocument();
     });
 
+    it('shows an outdated reason it does not know as it is, and translates the known ones', async () => {
+        service.list.mockImplementation(async (status?: string) => status === 'pending' ? [] : [
+            suggestion({ id: 2, status: 'outdated', buildTitle: 'A', outdatedReason: 'Noe annet skjedde.' }),
+            suggestion({ id: 4, status: 'outdated', buildTitle: 'B', outdatedReason: 'held' }),
+        ]);
+        view('en');
+        await screen.findByText('No suggestions are waiting.');
+        fireEvent.click(screen.getByRole('button', { name: 'Handled' }));
+        expect(await screen.findByRole('article', { name: 'A' })).toHaveTextContent('Noe annet skjedde. Ask Claude to make a new suggestion.');
+        expect(screen.getByRole('article', { name: 'B' })).toHaveTextContent('The computer is in an active checkout. Ask Claude to make a new suggestion.');
+    });
+
+    it('keeps the buttons off after a decision until the list has reloaded', async () => {
+        service.approve.mockResolvedValue(suggestion({ status: 'approved' }));
+        view();
+        await screen.findByText('13 490 kr');
+        let finish: (list: BuildSuggestion[]) => void = () => {};
+        service.list.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+
+        fireEvent.click(screen.getByRole('button', { name: text.approve }));
+        await waitFor(() => expect(service.list).toHaveBeenCalledTimes(2));
+        expect(screen.getByRole('button', { name: text.approve })).toBeDisabled();
+        expect(screen.getByRole('button', { name: text.reject })).toBeDisabled();
+
+        finish([]);
+        expect(await screen.findByText(text.noPending)).toBeInTheDocument();
+        expect(service.approve).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns the buttons back on after a failure', async () => {
+        service.approve.mockRejectedValue(new Error('Failed'));
+        view();
+        await screen.findByText('13 490 kr');
+        fireEvent.click(screen.getByRole('button', { name: text.approve }));
+        await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.approveFailed));
+        expect(screen.getByRole('button', { name: text.approve })).toBeEnabled();
+    });
+
     it('rejects, then reloads', async () => {
         service.reject.mockResolvedValue(suggestion({ status: 'rejected' }));
         view();
@@ -147,19 +185,19 @@ describe('the Forslag page', () => {
     });
 
     it('shows why an approval was refused as outdated, and reloads', async () => {
-        service.approve.mockRejectedValue(await refused(409, { code: 'suggestionOutdated', message: 'Datamaskinen er i en aktiv betaling.' }));
+        service.approve.mockRejectedValue(await refused(409, { code: 'suggestionOutdated', message: 'changed' }));
         view();
         await screen.findByText('13 490 kr');
         service.list.mockResolvedValue([]);
         service.get.mockResolvedValue({
-            suggestion: suggestion({ status: 'outdated', outdatedReason: 'Datamaskinen er endret etter at forslaget ble laget.' }),
+            suggestion: suggestion({ status: 'outdated', outdatedReason: 'held' }),
             current: build(),
             proposed: build(),
         });
 
         fireEvent.click(screen.getByRole('button', { name: text.approve }));
         const alert = await screen.findByText(/ble ikke godkjent/);
-        expect(alert).toHaveTextContent('Forslaget til «Gaming-PC med RTX 3070» ble ikke godkjent. Datamaskinen er endret etter at forslaget ble laget. Be Claude om å lage et nytt forslag.');
+        expect(alert).toHaveTextContent('Forslaget til «Gaming-PC med RTX 3070» ble ikke godkjent. Datamaskinen er i en aktiv betaling. Be Claude om å lage et nytt forslag.');
         expect(await screen.findByText(text.noPending)).toBeInTheDocument();
         expect(service.count).toHaveBeenCalledTimes(2);
     });

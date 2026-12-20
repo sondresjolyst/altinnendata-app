@@ -375,6 +375,10 @@
       "approved": "Forslaget er godkjent. Datamaskinen er oppdatert.",
       "rejected": "Forslaget er avvist.",
       "outdated": "Forslaget til «{title}» ble ikke godkjent. {reason} Be {client} om å lage et nytt forslag.",
+      "outdatedReasons": {
+        "held": "Datamaskinen er i en aktiv betaling.",
+        "changed": "Datamaskinen er endret etter at forslaget ble laget."
+      },
       "decided": "Forslaget er allerede behandlet. Listen er oppdatert.",
       "invalid": "Forslaget kan ikke godkjennes fordi det har feil. Be {client} om å rette dette:",
       "approveFailed": "Kunne ikke godkjenne forslaget. Prøv igjen.",
