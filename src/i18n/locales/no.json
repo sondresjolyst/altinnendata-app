@@ -304,6 +304,7 @@
       "deleteFailed": "Kunne ikke slette artikkelen"
     },
     "ai": {
+      "card": "Koble Claude til nettstedet, og se hvilke apper som har tilgang.",
       "title": "AI-tilkobling",
       "address": "Adresse",
       "copy": "Kopier adressen",
@@ -324,6 +325,7 @@
       "copyFailed": "Kunne ikke kopiere. Marker adressen og kopier den selv."
     },
     "versions": {
+      "changesCard": "Se de siste endringene i artiklene og spørsmålene.",
       "title": "Tidligere versjoner",
       "restore": "Gjenopprett",
       "restoreConfirm": "Vil du gjenopprette versjonen fra {time}? Teksten du har nå, blir lagret som en egen versjon.",

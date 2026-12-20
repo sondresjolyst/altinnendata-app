@@ -304,6 +304,7 @@
       "deleteFailed": "Could not delete the article"
     },
     "ai": {
+      "card": "Connect Claude to the site and see which apps have access.",
       "title": "AI connection",
       "address": "Address",
       "copy": "Copy the address",
@@ -324,6 +325,7 @@
       "copyFailed": "Could not copy. Select the address and copy it yourself."
     },
     "versions": {
+      "changesCard": "See the latest changes to articles and questions.",
       "title": "Earlier versions",
       "restore": "Restore",
       "restoreConfirm": "Restore the version from {time}? Your current text is saved as a separate version.",

@@ -34,6 +34,7 @@ The backend is `sondresjolyst/altinnendata-api`, checked out beside this repo at
 
 - `src/proxy.ts` redirects every path without a locale prefix. Its matcher skips paths containing a dot, so a route without a file extension (such as `/icon`) needs its own exclusion there.
 - Admin saves clear ISR pages through `revalidateTarget` and the targets in `src/lib/cacheTags.ts`. A public fetch without a tag keeps serving the old value until its revalidate window passes.
+- A new admin page needs both a tab in `admin/layout.tsx` and a card in `admin/page.tsx`. The admin overview shows only the cards, so a page with only a tab is hard to find.
 
 ## Commits and PRs
 
