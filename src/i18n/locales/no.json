@@ -529,6 +529,7 @@
     "frontPageSaveFailed": "Kunne ikke lagre",
     "aboutSaved": "Om oss-siden er lagret",
     "sectionsLoadFailed": "Kunne ikke laste seksjonene for dette språket. Last siden på nytt før du lagrer.",
+    "sectionsTranslateConfirm": "Oversettelsen erstatter hele den engelske siden med en oversatt kopi av den norske, også bilder, synlighet og rekkefølge. Seksjoner som bare finnes på engelsk forsvinner. Vil du fortsette?",
     "reset": "Tilbakestill",
     "perLanguageHint": "Hvert språk lagres for seg. Lagre etter at du har endret en fane.",
     "notFilled": "Ikke fylt ut",

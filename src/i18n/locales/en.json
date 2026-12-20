@@ -529,6 +529,7 @@
     "frontPageSaveFailed": "Could not save",
     "aboutSaved": "The About us page has been saved",
     "sectionsLoadFailed": "Could not load the sections for this language. Reload the page before you save.",
+    "sectionsTranslateConfirm": "The translation replaces the whole English page with a translated copy of the Norwegian one, including images, visibility and order. Sections that only exist in English are removed. Continue?",
     "reset": "Reset",
     "perLanguageHint": "Each language is saved separately. Save after changing a tab.",
     "notFilled": "Not filled in",
