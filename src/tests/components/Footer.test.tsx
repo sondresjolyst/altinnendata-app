@@ -99,6 +99,17 @@ describe('Footer', () => {
         expect(screen.getByRole('link', { name: 'Sjølyst Innovation AS' }).closest('p')).toHaveTextContent(/^© \d{4} Altinnendata · /);
     });
 
+    it.each([
+        ['no', 'Om oss'],
+        ['en', 'About us'],
+    ] as const)('links to the about page next to the FAQ (%s)', (locale, label) => {
+        renderFooter(company, locale);
+
+        const link = within(screen.getByRole('navigation')).getByRole('link', { name: label });
+        expect(link).toHaveAttribute('href', `/${locale}/about`);
+        expect(link.previousElementSibling).toHaveAttribute('href', `/${locale}/faq`);
+    });
+
     it('has no cookie settings button without a marketing tool', () => {
         renderFooter(company);
 

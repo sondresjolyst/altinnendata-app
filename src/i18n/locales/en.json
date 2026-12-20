@@ -8,6 +8,7 @@
     "builds": "Computers",
     "articles": "Articles",
     "faq": "FAQ",
+    "about": "About us",
     "contact": "Contact",
     "admin": "Admin",
     "signIn": "Sign in",
@@ -16,6 +17,10 @@
     "closeMenu": "Close menu",
     "language": "Language",
     "skipToContent": "Skip to content"
+  },
+  "about": {
+    "title": "About us",
+    "description": "Who we are, and how we build and install desktop PCs."
   },
   "common": {
     "loading": "Loading…",
@@ -406,6 +411,7 @@
     },
     "components": "Components",
     "content": "Front page",
+    "about": "About us",
     "legal": "Legal pages",
     "users": "Users",
     "settings": "Settings",
@@ -505,6 +511,7 @@
     "manufacturers": "Manufacturers",
     "parts": "Parts",
     "cardContent": "Build the front page from sections, per language.",
+    "cardAbout": "Build the About us page from sections, per language.",
     "cardBuilds": "Create, edit and publish computers.",
     "cardComponents": "Categories, manufacturers and parts.",
     "cardLegal": "Terms, privacy and cookies.",
@@ -520,6 +527,8 @@
     "draftTag": "draft",
     "frontPageSaved": "The front page has been saved",
     "frontPageSaveFailed": "Could not save",
+    "aboutSaved": "The About us page has been saved",
+    "sectionsLoadFailed": "Could not load the sections for this language. Reload the page before you save.",
     "reset": "Reset",
     "perLanguageHint": "Each language is saved separately. Save after changing a tab.",
     "notFilled": "Not filled in",
@@ -852,9 +861,13 @@
     "sourceBuilds": "Published computers (live)",
     "sourceParts": "Parts in catalog (live)",
     "backgroundImage": "Background image",
-    "backgroundHint": "Without an image the bundled photo is used."
+    "backgroundHint": "Without an image the bundled photo is used.",
+    "faqQuestions": "Questions to show",
+    "faqHint": "Tick the questions you want to show. If you tick none, every published question shows, in the same order as on the FAQ page.",
+    "faqManage": "Edit the questions"
   },
   "sectionTypes": {
-    "feed": "Computers"
+    "feed": "Computers",
+    "faq": "Questions"
   }
 }

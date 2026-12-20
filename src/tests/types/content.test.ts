@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createSection, cloneSection } from '@/types/content';
+import { createSection, cloneSection, PAGE_SECTION_TYPES } from '@/types/content';
 
 describe('createSection', () => {
     it('creates a hero with default CTAs and a unique id', () => {
@@ -32,12 +32,22 @@ describe('createSection', () => {
     });
 
     it('creates a section of every type with the app fields', () => {
-        for (const type of ['hero', 'feature', 'text', 'feed', 'contact', 'cta', 'stats', 'image'] as const) {
+        for (const type of ['hero', 'feature', 'text', 'feed', 'contact', 'cta', 'stats', 'image', 'faq'] as const) {
             expect(createSection(type).type).toBe(type);
         }
         const hero = createSection('hero');
         const feed = createSection('feed');
         expect(hero.type === 'hero' && hero.backgroundImageId).toBeNull();
         expect(feed.type === 'feed' && feed.availability).toBe('all');
+        const image = createSection('image');
+        expect(image.type === 'image' && image.heading).toBe('');
+    });
+
+    it('creates a FAQ section that shows every published question', () => {
+        expect(createSection('faq')).toMatchObject({ type: 'faq', visible: true, heading: 'Spørsmål og svar', text: '', itemIds: [] });
+    });
+
+    it('offers the FAQ section after the shared types on a page', () => {
+        expect(PAGE_SECTION_TYPES).toEqual(['hero', 'feature', 'text', 'feed', 'contact', 'cta', 'stats', 'image', 'faq']);
     });
 });

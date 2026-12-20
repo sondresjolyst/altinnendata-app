@@ -26,7 +26,7 @@ describe('sitemap', () => {
         mockApi({ '/builds?locale=': [] });
         const listed = urls(await sitemap());
 
-        for (const path of ['', '/builds', '/contact', '/terms', '/privacy', '/cookies']) {
+        for (const path of ['', '/builds', '/about', '/contact', '/terms', '/privacy', '/cookies']) {
             expect(listed).toContain(`${COMPANY.url}/no${path}`);
             expect(listed).toContain(`${COMPANY.url}/en${path}`);
         }

@@ -53,6 +53,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         publicGetWithMeta<Section[]>(`/content/home?locale=${locale}`, { tags: [REVALIDATE_TARGETS.home] })
             .then(response => response?.lastModified ?? undefined));
 
+    const about = await site.forEachLocale(locale =>
+        publicGetWithMeta<Section[]>(`/content/about?locale=${locale}`, { tags: [REVALIDATE_TARGETS.about] })
+            .then(response => response?.lastModified ?? undefined));
+
     return [
         ...localeEntries('', { lastModified: locale => home[locale] }),
         ...localeEntries('/builds', { lastModified: newest(builds) }),
@@ -63,6 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         }),
         // The FAQ items carry no timestamp in the public list, so the page goes undated.
         ...localeEntries('/faq', { locales: LOCALES.filter(locale => (faq[locale] ?? []).length > 0) }),
+        ...localeEntries('/about', { lastModified: locale => about[locale] }),
         ...localeEntries('/contact'),
         ...legal,
         ...itemEntries('/builds', builds),
