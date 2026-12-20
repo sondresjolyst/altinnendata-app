@@ -753,7 +753,7 @@ export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
                 </div>
             </div>
 
-            {current && <VersionHistory<BuildAdmin> kind="build" id={current.id} dirty={dirty} names={{ tree, classes, conditions }} onRestored={loadRestored} />}
+            {current && <VersionHistory<BuildAdmin> kind="build" id={current.id} updatedAt={current.updatedAt} dirty={dirty} names={{ tree, classes, conditions }} onRestored={loadRestored} />}
 
             <div className="flex justify-end gap-2 border-t border-gray-200 pt-4">
                 <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900">

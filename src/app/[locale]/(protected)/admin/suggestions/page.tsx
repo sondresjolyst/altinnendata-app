@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { Alert, fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import BuildSuggestionService, { type BuildSuggestion, type BuildSuggestionDetail } from '@/services/buildSuggestionService';
+import BuildSuggestionService, {
+    APPROVE_FALLBACK, SUGGESTION_GONE, type BuildSuggestion, type BuildSuggestionDetail,
+} from '@/services/buildSuggestionService';
 import SuggestionDiff from '@/components/admin/SuggestionDiff';
 import { localeHref } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
@@ -72,7 +74,9 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         try {
             await BuildSuggestionService.approve(suggestion.id);
         } catch (err) {
-            const reload = refused(err);
+            const message = err instanceof Error ? err.message : '';
+            // A deleted suggestion or computer: the reload takes the card away.
+            const reload = refused(err) ?? (message === SUGGESTION_GONE ? onDone() : null);
             if (reload) {
                 await reload;
                 setBusy(false);
@@ -81,6 +85,8 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
             setBusy(false);
             const fieldErrors = apiFieldErrors(err);
             if (fieldErrors) setErrors([...new Set(Object.values(fieldErrors).flat())]);
+            // The API's reason, such as a class, condition or part that was deleted since.
+            else if (message && message !== APPROVE_FALLBACK) setErrors([message]);
             else toast.error(text.approveFailed);
             return;
         }

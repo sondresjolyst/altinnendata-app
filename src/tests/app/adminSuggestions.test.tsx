@@ -9,7 +9,7 @@ import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatDateTime } from '@/lib/format';
 import type { BuildAdmin } from '@/services/buildService';
-import type { BuildSuggestion } from '@/services/buildSuggestionService';
+import { APPROVE_FALLBACK, SUGGESTION_GONE, type BuildSuggestion } from '@/services/buildSuggestionService';
 
 const dict = getDictionary('no');
 const text = dict.admin.suggestions;
@@ -179,7 +179,7 @@ describe('the Forslag page', () => {
     });
 
     it('turns the buttons back on after a failure', async () => {
-        service.approve.mockRejectedValue(new Error('Failed'));
+        service.approve.mockRejectedValue(new Error(APPROVE_FALLBACK));
         view();
         await screen.findByText('13 490 kr');
         fireEvent.click(screen.getByRole('button', { name: text.approve }));
@@ -243,6 +243,31 @@ describe('the Forslag page', () => {
         expect(within(card).getByText(text.invalid.replace('{client}', 'Claude'))).toBeInTheDocument();
         expect(within(card).getByRole('button', { name: text.approve })).toBeInTheDocument();
         expect(service.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the reason the API gives for a refusal without field errors, and keeps the suggestion waiting', async () => {
+        service.approve.mockRejectedValue(await refused(400, { detail: 'That build class does not exist.' }));
+        view();
+        await screen.findByText('13 490 kr');
+
+        fireEvent.click(screen.getByRole('button', { name: text.approve }));
+        const card = screen.getByRole('article', { name: 'Gaming-PC med RTX 3070' });
+        expect(await within(card).findByText('That build class does not exist.')).toBeInTheDocument();
+        expect(within(card).getByRole('button', { name: text.approve })).toBeEnabled();
+        expect(toastSpies.error).not.toHaveBeenCalled();
+        expect(service.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads the list when the suggestion or its computer is gone', async () => {
+        service.approve.mockRejectedValue(new Error(SUGGESTION_GONE));
+        view();
+        await screen.findByText('13 490 kr');
+        service.list.mockResolvedValue([]);
+
+        fireEvent.click(screen.getByRole('button', { name: text.approve }));
+        expect(await screen.findByText(text.noPending)).toBeInTheDocument();
+        expect(service.list).toHaveBeenCalledTimes(2);
+        expect(toastSpies.error).not.toHaveBeenCalled();
     });
 
     it('has a Forslag tab and an overview card with the number waiting', async () => {

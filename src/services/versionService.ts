@@ -48,9 +48,15 @@ const VersionService = {
     get: (kind: VersionKind, id: number, number: number) =>
         request(() => axiosInstance.get<VersionDetail>(`${base(kind, id)}/${number}`), 'Failed to load version'),
 
-    /** Restores a version. Gives the item as it is now, and clears the public pages that show it. */
-    restore: async <T extends ArticleAdmin | FaqItemAdmin | BuildAdmin>(kind: VersionKind, id: number, number: number): Promise<T> => {
-        const item = await request(() => axiosInstance.post<T>(`${base(kind, id)}/${number}/restore`), RESTORE_FALLBACK, SERVER_ERRORS);
+    /**
+     * Restores a version. Gives the item as it is now, and clears the public pages that show it. With `updatedAt`,
+     * the form's copy of a computer, the API refuses with `buildChanged` when the computer was saved since.
+     */
+    restore: async <T extends ArticleAdmin | FaqItemAdmin | BuildAdmin>(kind: VersionKind, id: number, number: number, updatedAt?: string): Promise<T> => {
+        const url = `${base(kind, id)}/${number}/restore`;
+        const item = await request(
+            () => updatedAt ? axiosInstance.post<T>(url, null, { params: { updatedAt } }) : axiosInstance.post<T>(url),
+            RESTORE_FALLBACK, SERVER_ERRORS);
         await revalidateTarget(TARGETS[kind]);
         return item;
     },

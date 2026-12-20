@@ -8,7 +8,8 @@ import { formatDateTime } from '@/lib/format';
 import type { BuildNames } from '@/components/admin/VersionSnapshot';
 import { RESTORE_FALLBACK, type VersionEntry } from '@/services/versionService';
 
-const text = getDictionary('no').admin.versions;
+const dict = getDictionary('no');
+const text = dict.admin.versions;
 
 const versions = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), restore: vi.fn() }));
 vi.mock('@/services/versionService', async importOriginal => ({ ...(await importOriginal<object>()), default: versions }));
@@ -27,11 +28,11 @@ const entry = (number: number, overrides: Partial<VersionEntry> = {}): VersionEn
     ...overrides,
 });
 
-function renderHistory(props: { kind?: 'article' | 'faq' | 'build'; dirty?: boolean; names?: BuildNames } = {}) {
+function renderHistory(props: { kind?: 'article' | 'faq' | 'build'; updatedAt?: string; dirty?: boolean; names?: BuildNames } = {}) {
     const onRestored = vi.fn();
     const view = render(
         <DictionaryProvider locale="no">
-            <VersionHistory kind={props.kind ?? 'article'} id={7} dirty={props.dirty ?? false} names={props.names} onRestored={onRestored} />
+            <VersionHistory kind={props.kind ?? 'article'} id={7} updatedAt={props.updatedAt} dirty={props.dirty ?? false} names={props.names} onRestored={onRestored} />
         </DictionaryProvider>,
     );
     return { onRestored, ...view };
@@ -218,12 +219,22 @@ describe('VersionHistory', () => {
         it('restores through the build endpoint and hands the build on', async () => {
             const restored = { id: 7, updatedAt: 'x' };
             versions.restore.mockResolvedValue(restored);
-            const { onRestored } = renderHistory({ kind: 'build' });
+            const { onRestored } = renderHistory({ kind: 'build', updatedAt: '2026-12-01T10:00:00.123Z' });
             await open();
             fireEvent.click(within(screen.getAllByRole('listitem')[1]).getByRole('button', { name: text.restore }));
             fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
             await waitFor(() => expect(onRestored).toHaveBeenCalledWith(restored));
-            expect(versions.restore).toHaveBeenCalledWith('build', 7, 1);
+            expect(versions.restore).toHaveBeenCalledWith('build', 7, 1, '2026-12-01T10:00:00.123Z');
+        });
+
+        it('says the computer was changed when it was saved after the form opened', async () => {
+            versions.restore.mockRejectedValue(Object.assign(new Error('The build was changed.'), { errorCode: 'buildChanged' }));
+            const { onRestored } = renderHistory({ kind: 'build', updatedAt: '2026-12-01T10:00:00.123Z' });
+            await open();
+            fireEvent.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: text.restore }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: text.restore }));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(dict.admin.buildChanged));
+            expect(onRestored).not.toHaveBeenCalled();
         });
 
         it('shows the generic text when the restore fails without a reason from the API', async () => {

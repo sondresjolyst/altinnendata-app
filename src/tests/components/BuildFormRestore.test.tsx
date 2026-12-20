@@ -79,6 +79,7 @@ describe('restoring an earlier version in the build form', () => {
         await userEvent.click(within(dialog).getByRole('button', { name: dict.admin.versions.restore }));
 
         await waitFor(() => expect(titleInput()).toHaveValue('Gammel maskin'));
+        expect(versions.restore).toHaveBeenCalledWith('build', 7, 1, existing.updatedAt);
         // Longer than the draft's write delay.
         await new Promise(resolve => setTimeout(resolve, 800));
         expect(window.localStorage.getItem(KEY)).toBeNull();

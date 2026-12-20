@@ -31,6 +31,13 @@ export interface BuildSuggestionDetail {
 
 const BASE = '/admin/build-suggestions';
 
+/** The message of an approval that failed without a reason from the API. The page shows its own text for it. */
+export const APPROVE_FALLBACK = 'Failed to approve suggestion';
+/** The message of an approval of a suggestion or computer that no longer exists. */
+export const SUGGESTION_GONE = 'The suggestion or its computer no longer exists';
+// On a 5xx the body may come from a proxy, so only the fallback counts.
+const APPROVE_ERRORS = { 404: SUGGESTION_GONE, 500: APPROVE_FALLBACK, 502: APPROVE_FALLBACK, 503: APPROVE_FALLBACK, 504: APPROVE_FALLBACK };
+
 const BuildSuggestionService = {
     /** The suggestions with `status`, or all of them, newest first. */
     list: (status?: SuggestionStatus) =>
@@ -47,10 +54,12 @@ const BuildSuggestionService = {
 
     /**
      * Saves the suggested computer, and clears the public pages that show it. A refusal throws with the API's
-     * code: `suggestionOutdated` or `suggestionDecided`. Validation errors come as field errors.
+     * code: `suggestionOutdated` or `suggestionDecided`. Validation errors come as field errors. Another refusal
+     * throws with the API's message, a missing suggestion or computer with {@link SUGGESTION_GONE}, and anything
+     * else with {@link APPROVE_FALLBACK}.
      */
     approve: async (id: number) => {
-        const suggestion = await request(() => axiosInstance.post<BuildSuggestion>(`${BASE}/${id}/approve`), 'Failed to approve suggestion');
+        const suggestion = await request(() => axiosInstance.post<BuildSuggestion>(`${BASE}/${id}/approve`), APPROVE_FALLBACK, APPROVE_ERRORS);
         await revalidateTarget(REVALIDATE_TARGETS.builds);
         return suggestion;
     },

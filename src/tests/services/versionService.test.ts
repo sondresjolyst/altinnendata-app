@@ -33,6 +33,12 @@ describe('VersionService', () => {
         expect(mocks.revalidate).toHaveBeenCalledWith(REVALIDATE_TARGETS.articles);
     });
 
+    it('sends the updatedAt the form holds with a build restore', async () => {
+        mocks.post.mockResolvedValue({ data: { id: 7 } });
+        await VersionService.restore('build', 7, 2, '2026-12-01T10:00:00.123Z');
+        expect(mocks.post).toHaveBeenCalledWith('/builds/7/versions/2/restore', null, { params: { updatedAt: '2026-12-01T10:00:00.123Z' } });
+    });
+
     it('clears the FAQ pages after a FAQ restore, and not after a failed one', async () => {
         mocks.post.mockResolvedValueOnce({ data: { id: 3 } });
         await VersionService.restore('faq', 3, 1);
