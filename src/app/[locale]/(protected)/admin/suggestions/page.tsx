@@ -267,10 +267,8 @@ export default function AdminSuggestionsPage() {
 
     return (
         <div className="space-y-4">
-            <div>
-                <h2 className="font-bold text-gray-900">{text.title}</h2>
-                <p className="mt-1 text-sm text-gray-600">{text.lead}</p>
-            </div>
+            {/* The admin shell already shows the page title. */}
+            <p className="text-sm text-gray-600">{text.lead}</p>
 
             <div className="flex gap-2">
                 <button type="button" aria-pressed={tab === 'pending'} onClick={() => show('pending')} className={tabClass(tab === 'pending')}>

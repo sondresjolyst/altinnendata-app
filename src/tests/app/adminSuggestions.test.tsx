@@ -105,6 +105,13 @@ describe('the Forslag page', () => {
         expect(service.list).toHaveBeenCalledWith('pending');
     });
 
+    it('leaves the title to the admin shell and shows the lead text', async () => {
+        view();
+        await screen.findByText('13 490 kr');
+        expect(screen.queryByRole('heading', { name: text.title })).not.toBeInTheDocument();
+        expect(screen.getByText(text.lead)).toBeInTheDocument();
+    });
+
     it('shows an outdated suggestion with its reason and without Godkjenn', async () => {
         view();
         await screen.findByText('13 490 kr');
