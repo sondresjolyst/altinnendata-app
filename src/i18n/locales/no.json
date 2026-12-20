@@ -335,6 +335,7 @@
       "codeStep2": "Skriv `/mcp` i Claude Code, velg `altinnendata`, og trykk på `Authenticate`.",
       "codeStep3": "Logg inn med admin-kontoen din, og trykk på `Gi tilgang`.",
       "copyCommand": "Kopier kommandoen",
+      "suggestionsNote": "Claude kan lage og endre utkast til datamaskiner. Vil Claude endre en annen datamaskin, havner endringen under «{link}». Ingenting endres før du godkjenner.",
       "connections": "Tilkoblede apper",
       "empty": "Ingen apper er koblet til.",
       "connected": "Tilkoblet {date}",

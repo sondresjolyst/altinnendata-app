@@ -335,6 +335,7 @@
       "codeStep2": "Type `/mcp` in Claude Code, select `altinnendata`, then select `Authenticate`.",
       "codeStep3": "Sign in with your admin account, then select `Allow`.",
       "copyCommand": "Copy the command",
+      "suggestionsNote": "Claude can create and edit computer drafts. When Claude wants to change another computer, the change goes to \"{link}\". Nothing changes until you approve it.",
       "connections": "Connected apps",
       "empty": "No apps are connected.",
       "connected": "Connected on {date}",

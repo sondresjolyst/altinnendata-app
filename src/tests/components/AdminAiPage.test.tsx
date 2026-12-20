@@ -56,6 +56,25 @@ describe('the admin AI connection page', () => {
         expect(toastSpies.success).toHaveBeenCalledWith(dict.admin.shop.copied);
     });
 
+    it('explains computer suggestions above the connected apps, with a link to Forslag', async () => {
+        render(withLocale(<AdminAiPage />));
+        await screen.findByText('Chat-app');
+        const note = screen.getByText(/Claude kan lage og endre utkast til datamaskiner\./).closest('p')!;
+        expect(note).toHaveTextContent('Claude kan lage og endre utkast til datamaskiner. Vil Claude endre en annen datamaskin, havner endringen under «Forslag». Ingenting endres før du godkjenner.');
+        expect(within(note).getByRole('link', { name: dict.admin.suggestions.title })).toHaveAttribute('href', '/no/admin/suggestions');
+        const connections = screen.getByRole('heading', { name: text.connections });
+        expect(note.compareDocumentPosition(connections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.getByRole('heading', { name: text.claudeCodeHeading }).compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('explains computer suggestions in English', async () => {
+        render(withLocale(<AdminAiPage />, 'en'));
+        await screen.findByText('Chat-app');
+        const note = screen.getByText(/Claude can create and edit computer drafts\./).closest('p')!;
+        expect(note).toHaveTextContent('Claude can create and edit computer drafts. When Claude wants to change another computer, the change goes to "Suggestions". Nothing changes until you approve it.');
+        expect(within(note).getByRole('link', { name: 'Suggestions' })).toHaveAttribute('href', '/en/admin/suggestions');
+    });
+
     it('shows the six setup steps', async () => {
         render(withLocale(<AdminAiPage />));
         await screen.findByText('Chat-app');
