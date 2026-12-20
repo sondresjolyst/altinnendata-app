@@ -155,10 +155,10 @@ describe('the admin FAQ page opened from the recent changes page', () => {
         });
     });
 
-    it('shows the load error for an id that does not exist', async () => {
+    it('says the item is gone for an id that does not exist', async () => {
         await at('?edit=99', async () => {
             render(withLocale(<AdminFaqPage />));
-            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(text.loadFailed));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(dict.admin.versions.itemGone));
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
             expect(window.location.search).toBe('');
         });

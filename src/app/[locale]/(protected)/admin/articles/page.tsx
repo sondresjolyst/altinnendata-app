@@ -33,7 +33,7 @@ export default function AdminArticlesPage() {
         if (id === null) return;
         ArticleService.getForEdit(id)
             .then(setEditing)
-            .catch(() => toast.error(text.loadFailed));
+            .catch(() => toast.error(dict.admin.versions.itemGone));
         // Reads the address once, on arrival.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

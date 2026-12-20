@@ -347,7 +347,8 @@
       "open": "Åpne",
       "openItem": "Åpne {title}",
       "question": "Spørsmål",
-      "answer": "Svar"
+      "answer": "Svar",
+      "itemGone": "Fant ikke elementet. Det kan være slettet."
     },
     "faq": {
       "title": "Spørsmål og svar",

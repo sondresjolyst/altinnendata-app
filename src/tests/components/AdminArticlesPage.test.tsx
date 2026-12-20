@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { resetTestMocks } from '@sjolystinnovation/app-kit/testing';
+import { resetTestMocks, toastSpies } from '@sjolystinnovation/app-kit/testing';
 import AdminArticlesPage from '@/app/[locale]/(protected)/admin/articles/page';
 import AdminOverview from '@/app/[locale]/(protected)/admin/page';
 import AdminLayout from '@/app/[locale]/(protected)/admin/layout';
@@ -127,6 +127,17 @@ describe('the admin articles page opened from the recent changes page', () => {
             expect(await screen.findByLabelText(text.title)).toHaveValue('Blå skjerm');
             expect(articles.getForEdit).toHaveBeenCalledWith(2);
             expect(window.location.search).toBe('?x=1');
+        } finally {
+            window.history.pushState({}, '', '/');
+        }
+    });
+
+    it('says the item is gone when the article named in the address cannot be loaded', async () => {
+        window.history.pushState({}, '', '/no/admin/articles?edit=9');
+        articles.getForEdit.mockRejectedValue(new Error('Not found'));
+        try {
+            render(withLocale(<AdminArticlesPage />));
+            await waitFor(() => expect(toastSpies.error).toHaveBeenCalledWith(dict.admin.versions.itemGone));
         } finally {
             window.history.pushState({}, '', '/');
         }

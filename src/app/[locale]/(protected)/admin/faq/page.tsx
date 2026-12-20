@@ -39,9 +39,9 @@ export default function AdminFaqPage() {
         load(id === null ? undefined : list => {
             const found = list.find(item => item.id === id);
             if (found) setOpen(found);
-            else toast.error(text.loadFailed);
+            else toast.error(dict.admin.versions.itemGone);
         });
-    }, [load, text.loadFailed]);
+    }, [load, text.loadFailed, dict.admin.versions.itemGone]);
 
     const closeForm = () => {
         setOpen(null);

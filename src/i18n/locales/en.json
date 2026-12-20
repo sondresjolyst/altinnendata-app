@@ -347,7 +347,8 @@
       "open": "Open",
       "openItem": "Open {title}",
       "question": "Question",
-      "answer": "Answer"
+      "answer": "Answer",
+      "itemGone": "Could not find the item. It may have been deleted."
     },
     "faq": {
       "title": "Questions and answers",
