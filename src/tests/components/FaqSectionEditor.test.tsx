@@ -28,7 +28,7 @@ const faq: Section = { id: 'f1', type: 'faq', visible: true, heading: 'Spørsmå
 
 let latest: Section[] = [];
 
-function Harness({ initial, locale }: { initial: Section[]; locale: Locale }) {
+function Harness({ initial, locale, contentLocale }: { initial: Section[]; locale: Locale; contentLocale?: Locale }) {
     const [sections, setSections] = useState(initial);
     return (
         <DictionaryProvider locale={locale}>
@@ -38,6 +38,7 @@ function Harness({ initial, locale }: { initial: Section[]; locale: Locale }) {
                     latest = next;
                     setSections(next);
                 }}
+                contentLocale={contentLocale}
             />
         </DictionaryProvider>
     );
@@ -48,6 +49,14 @@ describe('FAQ section editor', () => {
         latest = [];
         listAll.mockReset();
         listAll.mockResolvedValue([item(2, 1, 'Leverer dere?', 'Do you deliver?', false), item(1, 0, 'Hva betyr «Nesten Ny»?', 'What does "Nesten Ny" mean?')]);
+    });
+
+    it('lists the questions in the language of the tab being edited, not the admin language', async () => {
+        render(<Harness initial={[faq]} locale="no" contentLocale="en" />);
+
+        const boxes = await screen.findAllByRole('checkbox');
+        expect(boxes.map(box => box.closest('label')?.textContent)).toEqual(['What does "Nesten Ny" mean?', 'Do you deliver?utkast']);
+        expect(screen.getByRole('link', { name: 'Rediger spørsmålene' })).toHaveAttribute('href', '/no/admin/faq');
     });
 
     it('lists the questions in FAQ order in the editor language, with drafts marked', async () => {

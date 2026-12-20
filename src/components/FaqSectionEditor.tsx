@@ -6,11 +6,13 @@ import { SectionField, type SectionEditorProps } from '@sjolystinnovation/app-ki
 import FaqService, { type FaqItemAdmin } from '@/services/faqService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { localeHref } from '@/i18n/config';
+import { useContentLocale } from './contentLocale';
 import type { FaqSection } from '@/types/content';
 
 /** The heading, the intro and a checkbox per question from the FAQ admin, in FAQ order. */
 export default function FaqSectionEditor({ section, patch, strings }: SectionEditorProps<FaqSection>) {
     const { locale, dict } = useDictionary();
+    const contentLocale = useContentLocale();
     const text = dict.sections;
     const [items, setItems] = useState<FaqItemAdmin[] | null>(null);
     const [failed, setFailed] = useState(false);
@@ -25,7 +27,7 @@ export default function FaqSectionEditor({ section, patch, strings }: SectionEdi
 
     const picked = section.itemIds ?? [];
     const question = (item: FaqItemAdmin) =>
-        (item.translations.find(t => t.locale === locale) ?? item.translations[0])?.question || item.anchor;
+        (item.translations.find(t => t.locale === contentLocale) ?? item.translations[0])?.question || item.anchor;
     const toggle = (id: number, on: boolean) =>
         patch({ itemIds: on ? [...picked, id] : picked.filter(p => p !== id) });
 

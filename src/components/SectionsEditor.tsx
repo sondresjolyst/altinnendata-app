@@ -19,6 +19,7 @@ import ImageService from '@/services/imageService';
 import type { Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import FaqSectionEditor from './FaqSectionEditor';
+import { ContentLocaleContext } from './contentLocale';
 import { createSection, PAGE_SECTION_TYPES, type FeedAvailability, type FeedSection, type HeroSection, type ImageSection, type Section, type SectionType, type StatSource, type StatsSection } from '@/types/content';
 
 export const sectionImages: SectionImages = { upload: file => ImageService.upload(file) };
@@ -104,6 +105,7 @@ export default function SectionsEditor({
     onChange,
     types = PAGE_SECTION_TYPES,
     editors: overrides,
+    contentLocale,
 }: {
     sections: Section[];
     onChange: (sections: Section[]) => void;
@@ -111,9 +113,12 @@ export default function SectionsEditor({
     types?: readonly SectionType[];
     /** Editors that replace this app's own for the same type, such as the article editor's. */
     editors?: SectionEditors<Section>;
+    /** The language the sections are written in, such as the active tab. Defaults to the admin's language. */
+    contentLocale?: Locale;
 }) {
     const { locale, dict } = useDictionary();
     return (
+        <ContentLocaleContext.Provider value={contentLocale ?? null}>
         <BaseSectionsEditor
             sections={sections}
             onChange={onChange}
@@ -125,5 +130,6 @@ export default function SectionsEditor({
             // The feed lists this app's computers, and faq is this app's own type.
             typeLabels={{ ...(locale === 'no' ? nbSectionTypeLabels : undefined), feed: dict.sectionTypes.feed, faq: dict.sectionTypes.faq }}
         />
+        </ContentLocaleContext.Provider>
     );
 }

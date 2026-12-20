@@ -215,6 +215,7 @@ export default function PageSectionsEditor({
                     <SectionsEditor
                         sections={sections}
                         onChange={changed => setByLocale(current => current && { ...current, [active]: changed })}
+                        contentLocale={active}
                     />
                 </fieldset>
             ) : (
