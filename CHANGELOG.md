@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.20.0...v1.21.0) (2026-12-20)
+
+
+### Features
+
+* call the API on api.altinnendata.no ([#301](https://github.com/sondresjolyst/altinnendata-app/issues/301)) ([a67a4ec](https://github.com/sondresjolyst/altinnendata-app/commit/a67a4ec218a6b3a13f0ab6ee3472c32e0b26fc47))
+
 ## [1.20.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.19.0...v1.20.0) (2026-12-20)
 
 
