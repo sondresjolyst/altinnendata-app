@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ConfirmDialog, fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import McpService, { mcpUrl, type McpConnection } from '@/services/mcpService';
+import McpService, { type McpConnection } from '@/services/mcpService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDate } from '@/lib/format';
 import Danger from '@/components/admin/Danger';
@@ -18,7 +18,9 @@ export default function AdminAiPage() {
     // The connection the confirm dialog is about.
     const [removing, setRemoving] = useState<McpConnection | null>(null);
     const [busy, setBusy] = useState(false);
-    const address = mcpUrl(process.env.NEXT_PUBLIC_API_URL ?? '');
+    // Null while loading and when the server cannot be asked.
+    const [address, setAddress] = useState<string | null>(null);
+    const command = address ? `claude mcp add --transport http altinnendata ${address}` : null;
 
     const load = useCallback(() => {
         return McpService.listConnections()
@@ -36,10 +38,18 @@ export default function AdminAiPage() {
         return () => { current = false; };
     }, []);
 
-    const copy = async () => {
-        if (!address) return;
+    useEffect(() => {
+        let current = true;
+        McpService.getServer()
+            .then(info => { if (current) setAddress(info.resourceUrl || null); })
+            .catch(() => { if (current) setAddress(null); });
+        return () => { current = false; };
+    }, []);
+
+    const copy = async (value: string | null) => {
+        if (!value) return;
         try {
-            await navigator.clipboard.writeText(address);
+            await navigator.clipboard.writeText(value);
             toast.success(dict.admin.shop.copied);
         } catch {
             toast.error(text.copyFailed);
@@ -71,7 +81,7 @@ export default function AdminAiPage() {
                     <button
                         disabled={!address}
                         type="button"
-                        onClick={() => void copy()}
+                        onClick={() => void copy(address)}
                         aria-label={text.copy}
                         className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
                     >
@@ -83,7 +93,22 @@ export default function AdminAiPage() {
                     <li>{text.step2}</li>
                     <li>{text.step3}</li>
                     <li>{text.step4}</li>
+                    <li>{text.step5}</li>
+                    <li>{text.step6}</li>
                 </ol>
+                <p className="pt-2 text-sm text-gray-700">{text.claudeCode}</p>
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
+                    <code className="min-w-0 break-all text-sm text-gray-900">{command ?? '-'}</code>
+                    <button
+                        disabled={!command}
+                        type="button"
+                        onClick={() => void copy(command)}
+                        aria-label={text.copyCommand}
+                        className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-40"
+                    >
+                        {dict.admin.shop.copyShort}
+                    </button>
+                </div>
             </section>
 
             <section className="space-y-3">

@@ -1,22 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import McpService, { mcpUrl } from '@/services/mcpService';
+import McpService from '@/services/mcpService';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), del: vi.fn() }));
 vi.mock('@/services/axiosInstance', () => ({ default: { get: mocks.get, delete: mocks.del } }));
 
 beforeEach(() => Object.values(mocks).forEach(fn => fn.mockReset()));
-
-describe('mcpUrl', () => {
-    it('is the origin of the API address plus /mcp', () => {
-        expect(mcpUrl('https://altinnendata-api.prod.tumogroup.com/api')).toBe('https://altinnendata-api.prod.tumogroup.com/mcp');
-        expect(mcpUrl('http://localhost:5277/api/')).toBe('http://localhost:5277/mcp');
-    });
-
-    it('is null when the API address is empty or invalid', () => {
-        expect(mcpUrl('')).toBeNull();
-        expect(mcpUrl('not a url')).toBeNull();
-    });
-});
 
 describe('McpService', () => {
     it('lists the connections', async () => {
@@ -24,6 +12,13 @@ describe('McpService', () => {
         mocks.get.mockResolvedValue({ data: list });
         expect(await McpService.listConnections()).toEqual(list);
         expect(mocks.get).toHaveBeenCalledWith('/mcp/connections');
+    });
+
+    it('gets the server address', async () => {
+        const info = { resourceUrl: 'https://api.example.com/mcp', name: 'altinnendata' };
+        mocks.get.mockResolvedValue({ data: info });
+        expect(await McpService.getServer()).toEqual(info);
+        expect(mocks.get).toHaveBeenCalledWith('/mcp/connections/server');
     });
 
     it('removes a connection by id', async () => {
