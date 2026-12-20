@@ -316,6 +316,7 @@
       "connected": "Tilkoblet {date}",
       "lastUsed": "Sist brukt {date}",
       "neverUsed": "Aldri brukt",
+      "unknownApp": "Ukjent app",
       "revoke": "Fjern tilgang",
       "revokeConfirm": "Vil du fjerne tilgangen for {app}? {app} kan da ikke lenger lese eller endre innholdet.",
       "loadFailed": "Kunne ikke laste tilkoblingene. Last siden på nytt.",

@@ -4,8 +4,8 @@ import { request } from '@sjolystinnovation/app-kit/api';
 /** One app that has been given access to the content, as the admin list shows it. */
 export interface McpConnection {
     id: string;
-    clientName: string;
-    clientHost: string;
+    clientName: string | null;
+    clientHost: string | null;
     createdAt: string;
     lastUsedAt: string | null;
 }

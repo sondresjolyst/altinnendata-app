@@ -99,8 +99,8 @@ export default function AdminAiPage() {
                         {connections.map(connection => (
                             <li key={connection.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                                 <div className="flex-1 min-w-[12rem]">
-                                    <p className="font-semibold text-gray-900 break-words">{connection.clientName}</p>
-                                    <p className="text-xs text-gray-500">{connection.clientHost}</p>
+                                    <p className="font-semibold text-gray-900 break-words">{connection.clientName ?? connection.clientHost ?? text.unknownApp}</p>
+                                    {connection.clientHost && <p className="text-xs text-gray-500">{connection.clientHost}</p>}
                                     <p className="text-xs text-gray-500">
                                         {fillTemplate(text.connected, { date: formatDate(connection.createdAt, locale) })}
                                         {' · '}
@@ -126,7 +126,7 @@ export default function AdminAiPage() {
                 <Danger>
                     <ConfirmDialog
                         title={text.revoke}
-                        message={fillTemplate(text.revokeConfirm, { app: removing.clientName })}
+                        message={fillTemplate(text.revokeConfirm, { app: removing.clientName ?? removing.clientHost ?? text.unknownApp })}
                         confirmLabel={text.revoke}
                         strings={locale === 'no' ? nbConfirmDialogStrings : undefined}
                         busy={busy}

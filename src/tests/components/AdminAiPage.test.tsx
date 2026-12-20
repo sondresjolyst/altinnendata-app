@@ -76,6 +76,19 @@ describe('the admin AI connection page', () => {
         expect(within(second).getByText(new RegExp(text.neverUsed))).toBeInTheDocument();
     });
 
+    it('falls back to the host and then to a generic name when the client has none', async () => {
+        mcp.listConnections.mockResolvedValue([
+            connection('a', '', { clientName: null }),
+            connection('b', '', { clientName: null, clientHost: null }),
+        ]);
+        render(withLocale(<AdminAiPage />));
+        await screen.findAllByText('claude.ai');
+        const [hostOnly, neither] = screen.getAllByRole('listitem').slice(-2);
+        expect(within(hostOnly).getAllByText('claude.ai')).toHaveLength(2);
+        expect(within(neither).getByText(text.unknownApp)).toBeInTheDocument();
+        expect(within(neither).queryByText('claude.ai')).not.toBeInTheDocument();
+    });
+
     it('shows the empty state', async () => {
         mcp.listConnections.mockResolvedValue([]);
         render(withLocale(<AdminAiPage />));
