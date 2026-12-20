@@ -112,6 +112,17 @@
     "callUs": "Call us",
     "emailUs": "Email us"
   },
+  "contactWidget": {
+    "open": "Not sure? Ask us",
+    "title": "Contact us",
+    "intro": "Not sure what you need? Call us or send a message.",
+    "or": "or write here",
+    "send": "Send message",
+    "footnote": "We reply by email.",
+    "thanksTitle": "Thanks, {name}!",
+    "thanksBody": "We got your message and will reply to {email}. A receipt is on its way to your inbox.",
+    "close": "Close"
+  },
   "shop": {
     "buy": "Buy",
     "unavailable": "This computer cannot be bought online right now.",

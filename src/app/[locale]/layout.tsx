@@ -5,6 +5,7 @@ import "../globals.css";
 import Providers from "../providers";
 import Navbar from "./navbar";
 import Footer from "./footer";
+import ContactWidget from "@/components/ContactWidget";
 import { publicGetOptional } from "@/lib/publicApi";
 import { REVALIDATE_TARGETS } from "@/lib/cacheTags";
 import { Branding } from "@/services/brandingService";
@@ -72,6 +73,7 @@ export default async function LocaleLayout({
                         <Navbar />
                         <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
                         <Footer company={company} consentSettings={marketing} />
+                        <ContactWidget company={company} consentBanner={marketing} />
                         {marketing && (
                             <>
                                 <ConsentBanner

@@ -112,6 +112,17 @@
     "callUs": "Ring oss",
     "emailUs": "Send e-post"
   },
+  "contactWidget": {
+    "open": "Usikker? Spør oss",
+    "title": "Kontakt oss",
+    "intro": "Usikker på hva du trenger? Ring oss eller send en melding.",
+    "or": "eller skriv her",
+    "send": "Send melding",
+    "footnote": "Vi svarer deg på e-post.",
+    "thanksTitle": "Takk, {name}!",
+    "thanksBody": "Vi har fått meldingen og svarer til {email}. Du får en kvittering på e-post nå.",
+    "close": "Lukk"
+  },
   "shop": {
     "buy": "Kjøp",
     "unavailable": "Datamaskinen kan ikke kjøpes på nettet nå.",
