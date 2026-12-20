@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ConfirmDialog, fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import McpService, { type McpConnection } from '@/services/mcpService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
+import { localeHref } from '@/i18n/config';
 import { formatDate } from '@/lib/format';
 import Danger from '@/components/admin/Danger';
 
@@ -133,6 +135,19 @@ export default function AdminAiPage() {
                     </ol>
                 </section>
             </div>
+
+            <p className="text-sm text-gray-500">
+                {text.suggestionsNote.split('{link}').map((part, i) => (
+                    <span key={i}>
+                        {i > 0 && (
+                            <Link href={localeHref(locale, '/admin/suggestions')} className="underline underline-offset-2 hover:text-gray-900">
+                                {dict.admin.suggestions.title}
+                            </Link>
+                        )}
+                        {part}
+                    </span>
+                ))}
+            </p>
 
             <section className="space-y-3">
                 <h2 className="font-bold text-gray-900">{text.connections}</h2>

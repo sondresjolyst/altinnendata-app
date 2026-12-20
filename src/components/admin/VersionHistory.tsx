@@ -4,13 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ConfirmDialog, fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import VersionService, { type VersionDetail, type VersionEntry, type VersionKind } from '@/services/versionService';
+import { apiErrorCode } from '@sjolystinnovation/app-kit/api';
+import VersionService, { type VersionDetail, type VersionEntry, type VersionKind, RESTORE_FALLBACK } from '@/services/versionService';
 import type { ArticleAdmin } from '@/services/articleService';
 import type { FaqItemAdmin } from '@/services/faqService';
+import type { BuildAdmin } from '@/services/buildService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDateTime } from '@/lib/format';
 import Danger from '@/components/admin/Danger';
-import VersionSnapshot from './VersionSnapshot';
+import VersionSnapshot, { type BuildNames } from './VersionSnapshot';
 
 /** Who made a version: "Admin", or the name of the connected app. */
 export function useSourceLabel() {
@@ -25,11 +27,15 @@ const buttonClass = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-
  * The earlier versions of one saved item, each with a read-only preview and a restore button.
  * Restoring is blocked while the form holds unsaved changes, so none are lost.
  */
-export default function VersionHistory<T extends ArticleAdmin | FaqItemAdmin>({ kind, id, dirty, onRestored }: {
+export default function VersionHistory<T extends ArticleAdmin | FaqItemAdmin | BuildAdmin>({ kind, id, updatedAt, dirty, names, onRestored }: {
     kind: VersionKind;
     id: number;
+    /** The updatedAt of the item the form holds. A computer saved since is not restored. */
+    updatedAt?: string;
     /** Whether the form has unsaved changes. */
     dirty: boolean;
+    /** The names a build snapshot needs for its ids. Missing names show as numbers. */
+    names?: BuildNames;
     /** Called with the item as restored, so the form can load it. */
     onRestored: (item: T) => void;
 }) {
@@ -85,9 +91,14 @@ export default function VersionHistory<T extends ArticleAdmin | FaqItemAdmin>({ 
         setBusy(true);
         let restored: T | undefined;
         try {
-            restored = await VersionService.restore<T>(kind, id, restoring.number);
-        } catch {
-            toast.error(text.restoreFailed);
+            restored = await (updatedAt
+                ? VersionService.restore<T>(kind, id, restoring.number, updatedAt)
+                : VersionService.restore<T>(kind, id, restoring.number));
+        } catch (err) {
+            // The API says why a computer cannot be restored, for instance while a customer is checking it out.
+            // Any other failure gets the generic text.
+            if (apiErrorCode(err) === 'buildChanged') toast.error(dict.admin.buildChanged);
+            else toast.error(kind === 'build' && err instanceof Error && err.message && err.message !== RESTORE_FALLBACK ? err.message : text.restoreFailed);
         } finally {
             setBusy(false);
             setRestoring(null);
@@ -141,7 +152,7 @@ export default function VersionHistory<T extends ArticleAdmin | FaqItemAdmin>({ 
                                 </div>
                                 {previewing?.number === entry.number && (
                                     <div data-testid="version-preview" className="max-h-[32rem] overflow-y-auto">
-                                        <VersionSnapshot kind={kind} snapshot={previewing.snapshot} />
+                                        <VersionSnapshot kind={kind} snapshot={previewing.snapshot} names={names} />
                                     </div>
                                 )}
                             </li>

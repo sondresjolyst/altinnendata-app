@@ -5,6 +5,7 @@ import { toast } from '@sjolystinnovation/app-kit/toast';
 import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import BuildService, { Availability, BuildAdmin, BuildSummary } from '@/services/buildService';
 import BuildForm from './BuildForm';
+import { takeEditParam } from '@/lib/editParam';
 import { formatDate, formatPrice } from '@/lib/format';
 import { DEFAULT_LOCALE } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
@@ -37,6 +38,17 @@ export default function AdminBuildsPage() {
         load();
     };
 
+    // A link from the recent changes page opens the computer it names.
+    useEffect(() => {
+        const id = takeEditParam();
+        if (id === null) return;
+        BuildService.getForEdit(id)
+            .then(setEditing)
+            .catch(() => toast.error(dict.admin.versions.itemGone));
+        // Reads the address once, on arrival.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const edit = async (id: number) => {
         try {
             setEditing(await BuildService.getForEdit(id));
@@ -68,7 +80,7 @@ export default function AdminBuildsPage() {
     };
 
     if (creating || editing) {
-        return <BuildForm build={editing} onSaved={savedAndClose} onCancel={closeForm} />;
+        return <BuildForm build={editing} onSaved={savedAndClose} onRestored={reload} onCancel={closeForm} />;
     }
 
     return (

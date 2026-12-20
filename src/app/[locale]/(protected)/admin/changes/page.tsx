@@ -9,6 +9,8 @@ import { localeHref } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDateTime } from '@/lib/format';
 
+const PAGES: Record<string, string> = { faq: 'faq', build: 'builds' };
+
 export default function AdminChangesPage() {
     const { locale, dict } = useDictionary();
     const text = dict.admin.versions;
@@ -28,7 +30,9 @@ export default function AdminChangesPage() {
 
     // The list page of the item, which opens its edit view on arrival.
     const editHref = (change: ContentChange) =>
-        localeHref(locale, `/admin/${change.entityType === 'faq' ? 'faq' : 'articles'}?edit=${change.entityId}`);
+        localeHref(locale, `/admin/${PAGES[change.entityType] ?? 'articles'}?edit=${change.entityId}`);
+    const typeLabel = (change: ContentChange) =>
+        change.entityType === 'faq' ? text.typeFaq : change.entityType === 'build' ? text.typeBuild : text.typeArticle;
 
     if (loading) return <p className="text-gray-500">{dict.common.loading}</p>;
     if (failed) return <p className="text-red-700">{text.changesLoadFailed}</p>;
@@ -41,7 +45,7 @@ export default function AdminChangesPage() {
                     <div className="flex-1 min-w-[12rem]">
                         <p className="font-semibold text-gray-900 break-words">{change.title || text.untitled}</p>
                         <p className="text-xs text-gray-500">
-                            {change.entityType === 'faq' ? text.typeFaq : text.typeArticle}
+                            {typeLabel(change)}
                             {' · '}
                             {formatDateTime(change.createdAt, locale)}
                             {' · '}

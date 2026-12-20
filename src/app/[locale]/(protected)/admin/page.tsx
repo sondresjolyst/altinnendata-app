@@ -2,23 +2,28 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CpuChipIcon, Cog6ToothIcon, DocumentTextIcon, QuestionMarkCircleIcon, Squares2X2Icon, PresentationChartLineIcon, CheckBadgeIcon, TagIcon, UsersIcon, ScaleIcon, WrenchScrewdriverIcon, ShoppingBagIcon, ChatBubbleLeftRightIcon, SparklesIcon, ClockIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { CpuChipIcon, Cog6ToothIcon, DocumentTextIcon, QuestionMarkCircleIcon, Squares2X2Icon, PresentationChartLineIcon, CheckBadgeIcon, TagIcon, UsersIcon, ScaleIcon, WrenchScrewdriverIcon, ShoppingBagIcon, ChatBubbleLeftRightIcon, SparklesIcon, ClockIcon, UserGroupIcon, LightBulbIcon } from '@heroicons/react/24/outline';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { localeHref } from '@/i18n/config';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import EnquiryService from '@/services/enquiryService';
 import AdminService from '@/services/adminService';
+import BuildSuggestionService from '@/services/buildSuggestionService';
 
 export default function AdminOverview() {
     const { locale, dict } = useDictionary();
     const [newEnquiries, setNewEnquiries] = useState(0);
     const [articleCount, setArticleCount] = useState<number | null>(null);
     const [faqCount, setFaqCount] = useState<number | null>(null);
+    const [pendingSuggestions, setPendingSuggestions] = useState(0);
 
     useEffect(() => {
         let current = true;
         EnquiryService.count()
             .then(count => { if (current) setNewEnquiries(count); })
+            .catch(() => { /* The card still works without the number. */ });
+        BuildSuggestionService.count()
+            .then(count => { if (current) setPendingSuggestions(count); })
             .catch(() => { /* The card still works without the number. */ });
         AdminService.getStats()
             .then(stats => {
@@ -38,6 +43,7 @@ export default function AdminOverview() {
         { href: '/admin/faq', icon: QuestionMarkCircleIcon, title: dict.admin.faq.title, text: dict.admin.faq.card, badge: faqCount != null ? fillTemplate(dict.admin.articlesForm.cardCount, { n: String(faqCount) }) : undefined, badgeTone: 'gray' },
         { href: '/admin/ai', icon: SparklesIcon, title: dict.admin.ai.title, text: dict.admin.ai.card },
         { href: '/admin/changes', icon: ClockIcon, title: dict.admin.versions.changesTitle, text: dict.admin.versions.changesCard },
+        { href: '/admin/suggestions', icon: LightBulbIcon, title: dict.admin.suggestions.title, text: dict.admin.suggestions.card, badge: pendingSuggestions > 0 ? fillTemplate(dict.admin.suggestions.cardPending, { n: String(pendingSuggestions) }) : undefined },
         { href: '/admin/shop', icon: ShoppingBagIcon, title: dict.admin.shop.title, text: dict.admin.shop.card },
         { href: '/admin/enquiries', icon: ChatBubbleLeftRightIcon, title: dict.admin.enquiries.title, text: dict.admin.enquiries.card, badge: newEnquiries > 0 ? fillTemplate(dict.admin.enquiries.cardNew, { n: String(newEnquiries) }) : undefined },
         { href: '/admin/components', icon: WrenchScrewdriverIcon, title: dict.admin.components, text: dict.admin.cardComponents },

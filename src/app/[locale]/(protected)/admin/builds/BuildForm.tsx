@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { ArrowDownTrayIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
-import { Alert, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
+import { Alert, fillTemplate, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
 import BuildService, { Availability, BuildAdmin, BuildInput, BuildTranslation } from '@/services/buildService';
 import BuildClassService, { BuildClass } from '@/services/buildClassService';
 import ComponentConditionService, { ComponentCondition } from '@/services/componentConditionService';
@@ -16,8 +17,10 @@ import TranslationService, { TranslatableFields } from '@/services/translationSe
 import { ImagePicker } from '@sjolystinnovation/app-kit/sections';
 import { sectionImages, sectionsEditorStrings } from '@/components/SectionsEditor';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
+import VersionHistory from '@/components/admin/VersionHistory';
+import BuildSuggestionService, { type BuildSuggestion } from '@/services/buildSuggestionService';
 
-import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
+import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, localeHref, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { useFormDraft } from '@sjolystinnovation/app-kit/forms';
 import { sessionConfig } from '@/lib/session';
@@ -73,45 +76,65 @@ function partJobs(parts: PartLine[], source: Locale, target: Locale) {
 
 const emptyTranslation = (locale: Locale): BuildTranslation => ({ locale, title: '', summary: '', description: '' });
 
-export default function BuildForm({ build, onSaved, onCancel }: {
-    build: BuildAdmin | null;
-    onSaved: () => void;
-    onCancel: () => void;
-}) {
-    const { dict, locale } = useDictionary();
-    const { data: session } = useSession();
-    const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
-    const [translations, setTranslations] = useState<Record<Locale, BuildTranslation>>(() =>
-        Object.fromEntries(
+/** What the form holds for a build, or for a new one when it is null. */
+function valuesOf(build: BuildAdmin | null) {
+    return {
+        translations: Object.fromEntries(
             LOCALES.map(locale => [
                 locale,
                 build?.translations.find(t => t.locale === locale) ?? emptyTranslation(locale),
             ]),
         ) as Record<Locale, BuildTranslation>,
-    );
-
-    const [category, setCategory] = useState(build?.category ?? '');
-    const [buildClassId, setBuildClassId] = useState<number | ''>(build?.buildClass?.id ?? '');
-    const [availability, setAvailability] = useState<Availability>(build?.availability ?? 'Available');
-    const [priceNok, setPriceNok] = useState(build?.priceNok?.toString() ?? '');
-    const [builtOn, setBuiltOn] = useState(build?.builtOn ?? '');
-    const [soldOn, setSoldOn] = useState(build?.soldOn ?? '');
-    const [coverImageId, setCoverImageId] = useState<string | null>(build?.coverImageId ?? null);
-    const [published, setPublished] = useState(build?.published ?? false);
-    const [sortOrder, setSortOrder] = useState(build?.sortOrder ?? 0);
-    const [parts, setParts] = useState<PartLine[]>(
-        build?.components.map(c => ({
+        category: build?.category ?? '',
+        buildClassId: (build?.buildClass?.id ?? '') as number | '',
+        availability: (build?.availability ?? 'Available') as Availability,
+        priceNok: build?.priceNok?.toString() ?? '',
+        builtOn: build?.builtOn ?? '',
+        soldOn: build?.soldOn ?? '',
+        coverImageId: build?.coverImageId ?? null as string | null,
+        published: build?.published ?? false,
+        sortOrder: build?.sortOrder ?? 0,
+        parts: (build?.components.map(c => ({
             componentPartId: c.componentPartId,
             componentCategoryId: c.componentCategoryId,
             componentConditionId: c.condition?.id ?? null,
             name: c.componentPartId ? '' : c.name,
             details: c.details ?? '',
             translations: toPartTexts(c.translations),
-        })) ?? [],
-    );
+        })) ?? []) as PartLine[],
+        finnUrl: build?.finnUrl ?? '',
+        imageIds: build?.imageIds ?? [] as string[],
+    };
+}
 
-    const [finnUrl, setFinnUrl] = useState(build?.finnUrl ?? '');
-    const [imageIds, setImageIds] = useState<string[]>(build?.imageIds ?? []);
+export default function BuildForm({ build, onSaved, onRestored, onCancel }: {
+    build: BuildAdmin | null;
+    onSaved: () => void;
+    /** Called when an earlier version is restored, so the list behind the form can reload. */
+    onRestored?: () => void;
+    onCancel: () => void;
+}) {
+    const { dict, locale } = useDictionary();
+    const { data: session } = useSession();
+    const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
+    const [initial] = useState(() => valuesOf(build));
+    // The build as last loaded or restored. A save needs its updatedAt.
+    const [current, setCurrent] = useState(build);
+    const [translations, setTranslations] = useState(initial.translations);
+
+    const [category, setCategory] = useState(initial.category);
+    const [buildClassId, setBuildClassId] = useState(initial.buildClassId);
+    const [availability, setAvailability] = useState(initial.availability);
+    const [priceNok, setPriceNok] = useState(initial.priceNok);
+    const [builtOn, setBuiltOn] = useState(initial.builtOn);
+    const [soldOn, setSoldOn] = useState(initial.soldOn);
+    const [coverImageId, setCoverImageId] = useState(initial.coverImageId);
+    const [published, setPublished] = useState(initial.published);
+    const [sortOrder, setSortOrder] = useState(initial.sortOrder);
+    const [parts, setParts] = useState(initial.parts);
+
+    const [finnUrl, setFinnUrl] = useState(initial.finnUrl);
+    const [imageIds, setImageIds] = useState(initial.imageIds);
     const [importing, setImporting] = useState(false);
     const translator = useTranslator();
     const [uploading, setUploading] = useState(false);
@@ -124,11 +147,18 @@ export default function BuildForm({ build, onSaved, onCancel }: {
     // The part rows the API refused for a missing condition, and whether it refused a build with no parts.
     const [conditionErrorRows, setConditionErrorRows] = useState<ReadonlySet<number>>(new Set());
     const [partsMissing, setPartsMissing] = useState(false);
+    // The suggestions from connected apps that wait for a decision on this computer.
+    const [suggestions, setSuggestions] = useState<BuildSuggestion[]>([]);
 
     const values = {
         translations, category, buildClassId, availability, priceNok, builtOn, soldOn,
         coverImageId, published, sortOrder, parts, finnUrl, imageIds,
     };
+    // The values as last loaded or restored. The form is dirty while it differs from them.
+    const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
+    const valuesJson = JSON.stringify(values);
+    const dirty = valuesJson !== baseline;
+
     const draft = useFormDraft(sessionConfig, {
         owner: session?.user?.id,
         scope: `build:${build?.id ?? 'new'}`,
@@ -151,6 +181,32 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         parts: setParts,
         finnUrl: setFinnUrl,
         imageIds: setImageIds,
+    };
+
+    const justRestored = useRef(false);
+    useEffect(() => {
+        if (justRestored.current && valuesJson === baseline) {
+            justRestored.current = false;
+            draft.clear();
+        }
+        // Runs when the values or the baseline change. `draft` and `values` are read as of that render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [baseline, valuesJson]);
+
+    /** Loads a restored version into the form, as if it had just been opened. */
+    const loadRestored = (restored: BuildAdmin) => {
+        const next = valuesOf(restored);
+        for (const [key, set] of Object.entries(setters) as [keyof typeof values, (value: unknown) => void][]) set(next[key]);
+        setCurrent(restored);
+        setBaseline(JSON.stringify(next));
+        setChangedElsewhere(false);
+        setConditionErrorRows(new Set());
+        setPartsMissing(false);
+        draft.clear();
+        draft.dismiss();
+        // `clear` only knows the values of this render. The effect below clears again once the restored ones are on screen.
+        justRestored.current = true;
+        onRestored?.();
     };
 
     const restoreDraft = () => {
@@ -283,6 +339,20 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         ComponentConditionService.list(DEFAULT_LOCALE).then(setConditions).catch(() => setConditions([]));
     }, []);
 
+    const buildId = build?.id;
+    useEffect(() => {
+        if (buildId == null) return;
+        let active = true;
+        BuildSuggestionService.list('pending')
+            .then(list => { if (active) setSuggestions(list.filter(s => s.buildId === buildId)); })
+            .catch(() => { /* The editor works without the notice. */ });
+        return () => { active = false; };
+    }, [buildId]);
+
+    // One notice per app, since each names the app that made the suggestions.
+    const suggestionsByApp = [...new Set(suggestions.map(s => s.clientName))]
+        .map(client => [client, suggestions.filter(s => s.clientName === client)] as const);
+
     const patchTranslation = (locale: Locale, changes: Partial<BuildTranslation>) =>
         setTranslations(prev => ({ ...prev, [locale]: { ...prev[locale], ...changes } }));
 
@@ -318,7 +388,7 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         }
 
         const input: BuildInput = {
-            ...(build ? { expectedUpdatedAt: build.updatedAt } : {}),
+            ...(current ? { expectedUpdatedAt: current.updatedAt } : {}),
             category: category || null,
             buildClassId: buildClassId === '' ? null : Number(buildClassId),
             availability,
@@ -350,9 +420,9 @@ export default function BuildForm({ build, onSaved, onCancel }: {
         setConditionErrorRows(new Set());
         setPartsMissing(false);
         try {
-            if (build) await BuildService.update(build.id, input);
+            if (current) await BuildService.update(current.id, input);
             else await BuildService.create(input);
-            toast.success(build ? dict.admin.buildSaved : dict.admin.buildCreated);
+            toast.success(current ? dict.admin.buildSaved : dict.admin.buildCreated);
             draft.clear();
             onSaved();
         } catch (err) {
@@ -386,6 +456,18 @@ export default function BuildForm({ build, onSaved, onCancel }: {
 
     return (
         <div className="space-y-6 rounded-2xl border border-gray-200 p-5">
+            {suggestionsByApp.map(([client, list]) => (
+                <Alert key={client} variant="warning" role="status">
+                    <span>
+                        {list.length === 1
+                            ? fillTemplate(dict.admin.suggestions.noticeOne, { client })
+                            : fillTemplate(dict.admin.suggestions.notice, { client, n: String(list.length) })}
+                    </span>{' '}
+                    <Link href={localeHref(locale, `/admin/suggestions#suggestion-${list[0].id}`)} className="font-bold underline underline-offset-2">
+                        {list.length === 1 ? dict.admin.suggestions.noticeLinkOne : dict.admin.suggestions.noticeLinkMany}
+                    </Link>
+                </Alert>
+            ))}
             {changedElsewhere && <Alert variant="error">{dict.admin.buildChanged}</Alert>}
             {draft.pending && (
                 <Alert variant="warning">
@@ -670,6 +752,8 @@ export default function BuildForm({ build, onSaved, onCancel }: {
                     </button>
                 </div>
             </div>
+
+            {current && <VersionHistory<BuildAdmin> kind="build" id={current.id} updatedAt={current.updatedAt} dirty={dirty} names={{ tree, classes, conditions }} onRestored={loadRestored} />}
 
             <div className="flex justify-end gap-2 border-t border-gray-200 pt-4">
                 <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:text-gray-900">

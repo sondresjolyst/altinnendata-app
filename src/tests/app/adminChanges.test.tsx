@@ -62,6 +62,14 @@ describe('the recent changes page', () => {
         expect(within(faq).getByRole('link')).toHaveAttribute('href', '/no/admin/faq?edit=4');
     });
 
+    it('links a computer to the build editor', async () => {
+        versions.changes.mockResolvedValue([change({ entityType: 'build', entityId: 9, title: 'Spill-PC' })]);
+        view();
+        const item = await screen.findByRole('listitem');
+        expect(item).toHaveTextContent(text.typeBuild);
+        expect(within(item).getByRole('link')).toHaveAttribute('href', '/no/admin/builds?edit=9');
+    });
+
     it('shows an untitled row without an open link when the item was deleted', async () => {
         versions.changes.mockResolvedValue([change({ title: null })]);
         view();
