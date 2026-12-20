@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.19.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.18.0...v1.19.0) (2026-12-20)
+
+
+### Features
+
+* **admin:** add the AI connection page and version history ([#298](https://github.com/sondresjolyst/altinnendata-app/issues/298)) ([c449313](https://github.com/sondresjolyst/altinnendata-app/commit/c449313cd8e760f80b4cc4d5e82cde0e471287cb))
+* **admin:** translate catalog parts and free-text parts list lines ([#295](https://github.com/sondresjolyst/altinnendata-app/issues/295)) ([eb45785](https://github.com/sondresjolyst/altinnendata-app/commit/eb457854c9c8ced690eb12cd0ef18fd65d3c9459))
+* **contact:** example text in name, email and message fields ([#293](https://github.com/sondresjolyst/altinnendata-app/issues/293)) ([54b3106](https://github.com/sondresjolyst/altinnendata-app/commit/54b310683ed14177b461a7d15a34e97590f04ee5))
+
+
+### Dependencies
+
+* **npm:** update next from 16.5.0 to 16.5.1 ([adc7226](https://github.com/sondresjolyst/altinnendata-app/commit/adc7226f6550a08c85a109945aed05c338216b61))
+
 ## [1.18.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.17.0...v1.18.0) (2026-12-19)
 
 
