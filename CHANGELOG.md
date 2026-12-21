@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.24.0...v1.25.0) (2026-12-21)
+
+
+### Features
+
+* **admin:** review suggestions for articles and FAQ items ([#317](https://github.com/sondresjolyst/altinnendata-app/issues/317)) ([750d94b](https://github.com/sondresjolyst/altinnendata-app/commit/750d94bdb2db71bbd448408acb1d451a723b10e9))
+
 ## [1.24.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.23.0...v1.24.0) (2026-12-20)
 
 
