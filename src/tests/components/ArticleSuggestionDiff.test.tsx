@@ -91,6 +91,26 @@ describe('ArticleSuggestionDiff', () => {
         expect(screen.getByText(text.noChanges)).toBeInTheDocument();
     });
 
+    it('shows a moved hidden block as a change at its old and new place, without its content', () => {
+        const [first, second, hidden] = translation().sections;
+        view(article(), article({ translations: [translation({ sections: [hidden, first, second] })] }));
+
+        const body = row('Tekst (norsk)');
+        const marks = within(body).getAllByText(text.hiddenBlock);
+        expect(marks.map(mark => mark.closest('del, ins')?.tagName)).toEqual(['INS', 'DEL']);
+        expect(body).not.toHaveTextContent('Skjult tekst');
+        expect(body).not.toHaveTextContent('Utkast');
+    });
+
+    it('shows a hidden block that stays in place as a muted line when the body changes', () => {
+        const sections = [textBlock('a', 'Budsjett', 'RTX 4060 koster 3000 kr.\n\n## Ytelse\nHolder til 1080p.'), ...translation().sections.slice(1)];
+        view(article(), article({ translations: [translation({ sections })] }));
+
+        const mark = within(row('Tekst (norsk)')).getByText(text.hiddenBlock);
+        expect(mark.closest('del, ins')).toBeNull();
+        expect(mark.closest('.text-gray-500')).not.toBeNull();
+    });
+
     it('shows the cover image before and after', () => {
         view(article({ coverImageId: null }), article({ coverImageId: 'cover-2' }));
 

@@ -406,6 +406,27 @@ describe('the Forslag page with articles and questions', () => {
         expect(screen.getByText('Changes Claude wants to make to content that is published or sold. Nothing changes until you approve.')).toBeInTheDocument();
     });
 
+    it('shows a suggestion whose item was deleted as Slettet, without a link', async () => {
+        service.list.mockImplementation(async (status?: string) => status === 'pending' ? [] : [
+            { ...articleSuggestion, title: '', status: 'rejected' },
+        ]);
+        view();
+        await screen.findByText(text.noPending);
+        fireEvent.click(screen.getByRole('button', { name: text.tabDecided }));
+
+        const card = await screen.findByRole('article', { name: text.deletedTitle });
+        expect(within(card).getByRole('heading', { name: 'Slettet' })).toBeInTheDocument();
+        expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('shows a deleted item as Deleted in English', async () => {
+        service.list.mockResolvedValue([{ ...faqSuggestion, title: '' }]);
+        view('en');
+
+        const card = await screen.findByRole('article', { name: 'Deleted' });
+        expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    });
+
     it('shows a kind of item it does not know without a link or changes, and can still decide it', async () => {
         const other = { ...suggestion({ id: 20, entityId: 3, title: 'Noe nytt' }), entityType: 'video' } as unknown as Suggestion;
         service.list.mockResolvedValue([other]);

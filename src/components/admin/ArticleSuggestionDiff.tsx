@@ -10,12 +10,13 @@ import DiffTable, { delClass, insClass, localeOrder, textRow, type DiffRow } fro
 // Private use characters mark the kind of a line in the body text, so the word diff keeps them with the line.
 const HEADING = '\uE000';
 const IMAGE = '\uE001';
-const MARKS = /[\uE000\uE001] ?/g;
+const HIDDEN = '\uE002';
+const MARKS = /[\uE000\uE001\uE002] ?/g;
 
 /**
- * The visible blocks of an article body as lines of text, in order. Headings, and markdown headings in a text
- * block, start with {@link HEADING}. An image is a line with its alt text after {@link IMAGE}. Hidden blocks
- * are left out.
+ * The blocks of an article body as lines of text, in order. Headings, and markdown headings in a text
+ * block, start with {@link HEADING}. An image is a line with its alt text after {@link IMAGE}. A hidden block
+ * is a line with only {@link HIDDEN}, so a move shows without its content.
  */
 export function bodyText(sections: ArticleSection[]): string {
     const lines: string[] = [];
@@ -26,7 +27,10 @@ export function bodyText(sections: ArticleSection[]): string {
         }
     };
     for (const section of sections) {
-        if (section.visible === false) continue;
+        if (section.visible === false) {
+            lines.push(HIDDEN);
+            continue;
+        }
         if (section.heading?.trim()) lines.push(`${HEADING} ${section.heading.trim()}`);
         if (section.type === 'text') {
             add(section.body);
@@ -52,14 +56,14 @@ function diffLines(parts: DiffPart[]): DiffPart[][] {
     return lines.filter(line => line.some(part => part.text.trim() !== ''));
 }
 
-type LineKind = 'heading' | 'image' | 'text';
+type LineKind = 'heading' | 'image' | 'hidden' | 'text';
 
 /** The kind of a line from the mark its first word carries, or null when the parts hold no text. */
 function kindOf(parts: DiffPart[]): LineKind | null {
     const first = parts.find(part => part.text.trim() !== '');
     if (!first) return null;
     const mark = first.text.trimStart()[0];
-    return mark === HEADING ? 'heading' : mark === IMAGE ? 'image' : 'text';
+    return mark === HEADING ? 'heading' : mark === IMAGE ? 'image' : mark === HIDDEN ? 'hidden' : 'text';
 }
 
 const changeTag = 'ml-1.5 rounded bg-amber-100 px-1 text-xs font-semibold text-amber-800';
@@ -69,10 +73,12 @@ interface BodyText {
     imageNoAlt: string;
     headingAdded: string;
     headingRemoved: string;
+    hiddenBlock: string;
 }
 
 /**
- * The body as lines, with the changed words marked, headings in bold and images as a muted line. A line's kind
+ * The body as lines, with the changed words marked, headings in bold, and images and hidden blocks as a muted
+ * line. A hidden block shows as removed or added where it moved from or to. A line's kind
  * before comes from its removed and kept words, and after from its added and kept words. When it differs, the
  * change shows: an image label as removed or added, and a tag for a heading that came or went.
  */
@@ -107,6 +113,15 @@ function BodyDiff({ before, after, text }: { before: string; after: string; text
                     else if (!kindChanged) shown = <>{label}{content}</>;
                     else shown = <>{isImage ? <ins className={insClass}>{label}</ins> : <del className={delClass}>{label}</del>}{content}</>;
                 }
+                // A hidden block's line holds only its mark, so the label is marked as the mark was.
+                const hiddenMark = line.find(part => part.text.includes(HIDDEN));
+                const hiddenLabel = hiddenMark && <span className="text-gray-500">{text.hiddenBlock}</span>;
+                const hidden = !hiddenMark ? null
+                    : hiddenMark.type === 'del' ? <del className={delClass}>{hiddenLabel}</del>
+                        : hiddenMark.type === 'ins' ? <ins className={insClass}>{hiddenLabel}</ins>
+                            : hiddenLabel;
+                if (hidden && !empty) shown = <>{hidden} {shown}</>;
+                else if (hidden) shown = hidden;
                 const tag = kindChanged && (kind === 'heading' || oldKind === 'heading')
                     ? <span className={changeTag}>{kind === 'heading' ? text.headingAdded : text.headingRemoved}</span>
                     : null;

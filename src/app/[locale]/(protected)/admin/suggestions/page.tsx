@@ -57,6 +57,9 @@ function Changes({ detail }: { detail: SuggestionDetail }) {
 }
 
 /** How an approve or reject that the API refused ended, for the page to report and reload. */
+/** The title of the item, or Slettet when the API sends none because the item was deleted. */
+const titleOf = (suggestion: Suggestion, text: SuggestionText) => suggestion.title || text.deletedTitle;
+
 type Refusal = { kind: 'outdated'; suggestion: Suggestion; message: string } | { kind: 'decided' };
 
 function SuggestionCard({ suggestion, onDone, onRefused }: {
@@ -159,10 +162,10 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="text-xs font-bold uppercase tracking-wide text-gray-500">{kind.kind}</p>
-                    <h3 id={titleId} className="font-bold text-gray-900 break-words">{suggestion.title}</h3>
+                    <h3 id={titleId} className="font-bold text-gray-900 break-words">{titleOf(suggestion, text)}</h3>
                     <p className="text-sm text-gray-500">
                         <span>{fillTemplate(text.byline, { client: suggestion.clientName, time: formatDateTime(suggestion.createdAt, locale) })}</span>
-                        {known && kind.open && (
+                        {known && kind.open && suggestion.title !== '' && (
                             <>
                                 {' · '}
                                 <Link href={localeHref(locale, `${EDITORS[suggestion.entityType]}?edit=${suggestion.entityId}`)} className="text-gray-900 underline underline-offset-2">
@@ -300,7 +303,7 @@ export default function AdminSuggestionsPage() {
             .catch(() => refusal.message);
         setNotice({
             variant: 'warning',
-            message: fillTemplate(text.outdated, { title: suggestion.title, reason: outdatedText(reason, suggestion.entityType, text), client: suggestion.clientName }).replace(/ {2,}/g, ' '),
+            message: fillTemplate(text.outdated, { title: titleOf(suggestion, text), reason: outdatedText(reason, suggestion.entityType, text), client: suggestion.clientName }).replace(/ {2,}/g, ' '),
         });
         await reloaded;
     };

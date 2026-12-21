@@ -356,6 +356,7 @@
       "tabPending": "Venter",
       "tabPendingCount": "Venter ({n})",
       "tabDecided": "Behandlet",
+      "deletedTitle": "Slettet",
       "byline": "{client} · {time}",
       "types": {
         "build": {
@@ -449,6 +450,7 @@
       },
       "imageLine": "Bilde: {alt}",
       "imageNoAlt": "Bilde",
+      "hiddenBlock": "Skjult blokk",
       "headingAdded": "Gjort om til overskrift",
       "headingRemoved": "Ikke lenger overskrift",
       "coverNow": "Forsidebildet nå",
