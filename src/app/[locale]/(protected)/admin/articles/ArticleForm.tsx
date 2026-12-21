@@ -22,6 +22,7 @@ import ArticlePreview from './ArticlePreview';
 import { articleEditors, BlockErrorsContext, MAX_BLOCKS, type BlockErrors } from './ArticleSectionEditors';
 import { useFormErrors, type FormErrors } from './articleErrors';
 import VersionHistory from '@/components/admin/VersionHistory';
+import SuggestionNotice from '@/components/admin/SuggestionNotice';
 import Danger from '@/components/admin/Danger';
 import { TranslateButton, TranslateStatus, useTranslator, type TranslateRun } from '@/components/admin/TranslateButton';
 
@@ -347,6 +348,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
 
     return (
         <div ref={root} className="space-y-6 rounded-2xl border border-gray-200 p-5">
+            <SuggestionNotice type="article" id={saved?.id} />
             {draftStore.pending && (
                 <Alert variant="warning">
                     <div className="flex flex-wrap items-center justify-between gap-2">

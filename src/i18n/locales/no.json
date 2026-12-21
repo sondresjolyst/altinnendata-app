@@ -350,13 +350,39 @@
     },
     "suggestions": {
       "title": "Forslag",
-      "lead": "Endringer Claude vil gjøre på datamaskiner som er publisert eller solgt. Ingenting endres før du godkjenner.",
+      "lead": "Endringer Claude vil gjøre på innhold som er publisert eller solgt. Ingenting endres før du godkjenner.",
       "card": "Godkjenn eller avvis endringer fra Claude.",
       "cardPending": "{n} venter",
       "tabPending": "Venter",
       "tabPendingCount": "Venter ({n})",
       "tabDecided": "Behandlet",
       "byline": "{client} · {time}",
+      "types": {
+        "build": {
+          "kind": "Datamaskin",
+          "open": "Åpne datamaskinen",
+          "approved": "Forslaget er godkjent. Datamaskinen er oppdatert.",
+          "changed": "Datamaskinen er endret etter at forslaget ble laget.",
+          "noticeOne": "{client} har 1 forslag til denne datamaskinen.",
+          "notice": "{client} har {n} forslag til denne datamaskinen."
+        },
+        "article": {
+          "kind": "Artikkel",
+          "open": "Åpne artikkelen",
+          "approved": "Forslaget er godkjent. Artikkelen er oppdatert.",
+          "changed": "Artikkelen er endret etter at forslaget ble laget.",
+          "noticeOne": "{client} har 1 forslag til denne artikkelen.",
+          "notice": "{client} har {n} forslag til denne artikkelen."
+        },
+        "faq": {
+          "kind": "Spørsmål",
+          "open": "Åpne spørsmålet",
+          "approved": "Forslaget er godkjent. Spørsmålet er oppdatert.",
+          "changed": "Spørsmålet er endret etter at forslaget ble laget.",
+          "noticeOne": "{client} har 1 forslag til dette spørsmålet.",
+          "notice": "{client} har {n} forslag til dette spørsmålet."
+        }
+      },
       "reason": "Begrunnelse:",
       "field": "Felt",
       "now": "Nå",
@@ -373,12 +399,10 @@
       "askAgain": "Be {client} om å lage et nytt forslag.",
       "approve": "Godkjenn",
       "reject": "Avvis",
-      "approved": "Forslaget er godkjent. Datamaskinen er oppdatert.",
       "rejected": "Forslaget er avvist.",
       "outdated": "Forslaget til «{title}» ble ikke godkjent. {reason} Be {client} om å lage et nytt forslag.",
       "outdatedReasons": {
-        "held": "Datamaskinen er i en aktiv betaling.",
-        "changed": "Datamaskinen er endret etter at forslaget ble laget."
+        "held": "Datamaskinen er i en aktiv betaling."
       },
       "decided": "Forslaget er allerede behandlet. Listen er oppdatert.",
       "invalid": "Forslaget kan ikke godkjennes fordi det har feil. Be {client} om å rette dette:",
@@ -389,8 +413,6 @@
       "noPending": "Ingen forslag venter.",
       "noDecided": "Ingen forslag er behandlet ennå.",
       "noChanges": "Forslaget endrer ingenting.",
-      "noticeOne": "{client} har 1 forslag til denne datamaskinen.",
-      "notice": "{client} har {n} forslag til denne datamaskinen.",
       "noticeLinkOne": "Se forslaget",
       "noticeLinkMany": "Se forslagene",
       "fields": {
@@ -409,6 +431,19 @@
         "parts": "Deler",
         "images": "Bilder"
       },
+      "articleFields": {
+        "title": "Tittel",
+        "summary": "Ingress",
+        "body": "Tekst",
+        "cover": "Forsidebilde"
+      },
+      "faqFields": {
+        "question": "Spørsmål",
+        "answer": "Svar"
+      },
+      "imageLine": "Bilde: {alt}",
+      "coverNow": "Forsidebildet nå",
+      "coverProposed": "Foreslått forsidebilde",
       "inLanguage": "{field} ({language})",
       "languages": {
         "no": "norsk",

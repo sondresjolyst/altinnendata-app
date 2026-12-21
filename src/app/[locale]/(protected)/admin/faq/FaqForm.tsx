@@ -11,6 +11,7 @@ import FaqService, { anchorFrom, ANCHOR_PATTERN, NESTEN_NY_ANCHOR, RESERVED_ANCH
 import { DEFAULT_LOCALE, LOCALE_LABELS, LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import VersionHistory from '@/components/admin/VersionHistory';
+import SuggestionNotice from '@/components/admin/SuggestionNotice';
 import Danger from '@/components/admin/Danger';
 import { TranslateButton, TranslateStatus, useTranslator, type TranslateRun } from '@/components/admin/TranslateButton';
 
@@ -278,6 +279,8 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
                         <XMarkIcon className="h-5 w-5" />
                     </button>
                 </div>
+
+                <SuggestionNotice type="faq" id={item?.id} />
 
                 {(problem || hasErrors) && (
                     <div className="space-y-2">

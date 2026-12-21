@@ -1,31 +1,12 @@
 "use client";
 
-import type { ReactNode } from 'react';
 import { contentImagePath, fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import { LOCALES, type Locale } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDate, formatPrice, intlLocale } from '@/lib/format';
-import { wordDiff } from '@/lib/wordDiff';
 import type { BuildAdmin, BuildComponent, BuildTranslation } from '@/services/buildService';
-
-const delClass = 'rounded-sm bg-red-100 px-0.5 text-red-800 line-through decoration-red-800';
-const insClass = 'rounded-sm bg-green-100 px-0.5 text-green-800 no-underline';
-
-type Row = { key: string; label: string } & ({ before: ReactNode; after: ReactNode } | { wide: ReactNode });
+import DiffTable, { delClass, insClass, localeOrder, textRow, type DiffRow } from './DiffTable';
 
 const TEXT_FIELDS = ['title', 'summary', 'description'] as const;
-
-/** The text before and after, with the removed words struck through and the added words marked. */
-function WordDiff({ before, after }: { before: string; after: string }) {
-    return (
-        <span className="whitespace-pre-line break-words">
-            {wordDiff(before, after).map((part, i) =>
-                part.type === 'del' ? <del key={i} className={delClass}>{part.text}</del>
-                    : part.type === 'ins' ? <ins key={i} className={insClass}>{part.text}</ins>
-                        : <span key={i}>{part.text}</span>)}
-        </span>
-    );
-}
 
 /** Whatever makes a part line what it is, apart from its id and place in the list. */
 const partSignature = (part: BuildComponent) => JSON.stringify([
@@ -107,7 +88,7 @@ export default function SuggestionDiff({ current, proposed }: { current: BuildAd
     const lower = (value: string) => value.toLocaleLowerCase(intlLocale(locale));
     const languageName = (code: string) => (text.languages as Record<string, string>)[code] ?? code;
 
-    const rows: Row[] = [];
+    const rows: DiffRow[] = [];
     const scalar = (key: string, label: string, before: string | null, after: string | null) => {
         if ((before ?? '') !== (after ?? '')) rows.push({ key, label, before: show(before), after: show(after) });
     };
@@ -129,20 +110,12 @@ export default function SuggestionDiff({ current, proposed }: { current: BuildAd
     scalar('finnUrl', fields.finnUrl, current.finnUrl, proposed.finnUrl);
     scalar('sortOrder', fields.sortOrder, String(current.sortOrder), String(proposed.sortOrder));
 
-    // The site's languages first, then any other a translation names.
-    const codes = [...new Set([...current.translations, ...proposed.translations].map(t => t.locale))]
-        .sort((x, y) => rank(x) - rank(y));
     const byLocale = (list: BuildTranslation[], code: string) => list.find(t => t.locale === code);
-    for (const code of codes) {
+    for (const code of localeOrder([...current.translations, ...proposed.translations].map(t => t.locale))) {
         for (const field of TEXT_FIELDS) {
-            const before = byLocale(current.translations, code)?.[field] ?? '';
-            const after = byLocale(proposed.translations, code)?.[field] ?? '';
-            if (before === after) continue;
             const label = fillTemplate(text.inLanguage, { field: fields[field], language: languageName(code) });
-            const key = `${field}-${code}`;
-            rows.push(before && after
-                ? { key, label, wide: <span lang={code}><WordDiff before={before} after={after} /></span> }
-                : { key, label, before: <span lang={code}>{show(before)}</span>, after: <span lang={code}>{show(after)}</span> });
+            const row = textRow(`${field}-${code}`, label, code, byLocale(current.translations, code)?.[field] ?? '', byLocale(proposed.translations, code)?.[field] ?? '', empty);
+            if (row) rows.push(row);
         }
     }
 
@@ -209,37 +182,5 @@ export default function SuggestionDiff({ current, proposed }: { current: BuildAd
         });
     }
 
-    if (rows.length === 0) return <p className="text-sm text-gray-500">{text.noChanges}</p>;
-
-    return (
-        <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-                <thead>
-                    <tr className="border-b border-gray-200 text-left text-xs font-semibold text-gray-500">
-                        <th scope="col" className="px-2 py-1.5">{text.field}</th>
-                        <th scope="col" className="px-2 py-1.5">{text.now}</th>
-                        <th scope="col" className="px-2 py-1.5">{text.proposed}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map(row => (
-                        <tr key={row.key} className="border-b border-gray-100 align-top">
-                            <th scope="row" className="w-36 px-2 py-2 text-left font-semibold text-gray-700">{row.label}</th>
-                            {'wide' in row
-                                ? <td colSpan={2} className="px-2 py-2 text-gray-900">{row.wide}</td>
-                                : <>
-                                    <td className="px-2 py-2 text-gray-900">{row.before}</td>
-                                    <td className="px-2 py-2 text-gray-900">{row.after}</td>
-                                </>}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
-}
-
-function rank(code: string) {
-    const index = LOCALES.indexOf(code as Locale);
-    return index < 0 ? LOCALES.length : index;
+    return <DiffTable rows={rows} />;
 }

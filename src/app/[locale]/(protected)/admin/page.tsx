@@ -8,7 +8,7 @@ import { localeHref } from '@/i18n/config';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import EnquiryService from '@/services/enquiryService';
 import AdminService from '@/services/adminService';
-import BuildSuggestionService from '@/services/buildSuggestionService';
+import SuggestionService from '@/services/suggestionService';
 
 export default function AdminOverview() {
     const { locale, dict } = useDictionary();
@@ -22,7 +22,7 @@ export default function AdminOverview() {
         EnquiryService.count()
             .then(count => { if (current) setNewEnquiries(count); })
             .catch(() => { /* The card still works without the number. */ });
-        BuildSuggestionService.count()
+        SuggestionService.count()
             .then(count => { if (current) setPendingSuggestions(count); })
             .catch(() => { /* The card still works without the number. */ });
         AdminService.getStats()
