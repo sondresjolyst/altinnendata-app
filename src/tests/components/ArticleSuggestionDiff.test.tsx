@@ -38,7 +38,7 @@ const article = (overrides: Partial<ArticleAdmin> = {}): ArticleAdmin => ({
 const view = (current: ArticleAdmin, proposed: ArticleAdmin, locale: 'no' | 'en' = 'no') =>
     render(<DictionaryProvider locale={locale}><ArticleSuggestionDiff current={current} proposed={proposed} /></DictionaryProvider>);
 
-const row = (label: string) => screen.getByRole('row', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}`) });
+const row = (label: string) => screen.getByRole('row', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
 
 describe('ArticleSuggestionDiff', () => {
     it('marks the changed words of the summary and leaves out the fields that did not change', () => {
