@@ -32,6 +32,8 @@ export interface FaqItemInput {
     anchor: string;
     isPublished: boolean;
     translations: FaqTranslation[];
+    /** The `updatedAt` the form loaded. The API refuses an update with `faqChanged` when the item was saved since. */
+    expectedUpdatedAt?: string;
 }
 
 /** The anchor's form: lowercase letters, digits and hyphens, with a letter or digit at both ends. */

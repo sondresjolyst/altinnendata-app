@@ -5,33 +5,65 @@ import Link from 'next/link';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { Alert, fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import BuildSuggestionService, {
-    APPROVE_FALLBACK, SUGGESTION_GONE, type BuildSuggestion, type BuildSuggestionDetail,
-} from '@/services/buildSuggestionService';
+import SuggestionService, {
+    APPROVE_FALLBACK, SUGGESTION_GONE, type Suggestion, type SuggestionDetail, type SuggestionType,
+} from '@/services/suggestionService';
 import SuggestionDiff from '@/components/admin/SuggestionDiff';
+import ArticleSuggestionDiff from '@/components/admin/ArticleSuggestionDiff';
+import FaqSuggestionDiff from '@/components/admin/FaqSuggestionDiff';
 import { localeHref } from '@/i18n/config';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { formatDateTime } from '@/lib/format';
 
 type Tab = 'pending' | 'decided';
 
-const STATUS_TONES: Record<BuildSuggestion['status'], string> = {
+const STATUS_TONES: Record<Suggestion['status'], string> = {
     pending: 'bg-amber-100 text-amber-800',
     approved: 'bg-emerald-100 text-emerald-800',
     rejected: 'bg-gray-100 text-gray-600',
     outdated: 'bg-gray-100 text-gray-600',
 };
 
+/** The editor of each kind of item, which opens the item named in `?edit=`. */
+const EDITORS: Record<SuggestionType, string> = {
+    build: '/admin/builds',
+    article: '/admin/articles',
+    faq: '/admin/faq',
+};
+
+type SuggestionText = ReturnType<typeof useDictionary>['dict']['admin']['suggestions'];
+
+/** True for the kinds of item this page can show. The API may know more. */
+const isKnown = (type: string): type is SuggestionType => Object.hasOwn(EDITORS, type);
+
+/** The words for a kind of item, with the general words for a kind the page does not know. */
+const typeText = (type: string, text: SuggestionText): { kind: string; approved: string; changed: string; open?: string } =>
+    isKnown(type) ? text.types[type] : text.unknownType;
+
 /** The text for an outdated reason. The API sends a code for the reasons it knows, and other text as it is. */
-function outdatedText(reason: string, reasons: Record<string, string>) {
+function outdatedText(reason: string, type: string, text: SuggestionText) {
+    if (reason === 'changed') return typeText(type, text).changed;
+    const reasons: Record<string, string> = text.outdatedReasons;
     return Object.hasOwn(reasons, reason) ? reasons[reason] : reason;
 }
 
+/** The changes of a suggestion, drawn for its kind of item. */
+function Changes({ detail }: { detail: SuggestionDetail }) {
+    switch (detail.entityType) {
+        case 'article': return <ArticleSuggestionDiff current={detail.current} proposed={detail.proposed} />;
+        case 'faq': return <FaqSuggestionDiff current={detail.current} proposed={detail.proposed} />;
+        default: return <SuggestionDiff current={detail.current} proposed={detail.proposed} />;
+    }
+}
+
+/** The title of the item, or the deleted label when the API sends none because the item was deleted. */
+const titleOf = (suggestion: Suggestion, text: SuggestionText) => suggestion.title || text.deletedTitle;
+
 /** How an approve or reject that the API refused ended, for the page to report and reload. */
-type Refusal = { kind: 'outdated'; suggestion: BuildSuggestion; message: string } | { kind: 'decided' };
+type Refusal = { kind: 'outdated'; suggestion: Suggestion; message: string } | { kind: 'decided' };
 
 function SuggestionCard({ suggestion, onDone, onRefused }: {
-    suggestion: BuildSuggestion;
+    suggestion: Suggestion;
     /** Reloads the list. Settles when the reload has finished, whether it worked or not. */
     onDone: () => Promise<void>;
     onRefused: (refusal: Refusal) => Promise<void>;
@@ -39,20 +71,22 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
     const { locale, dict } = useDictionary();
     const text = dict.admin.suggestions;
     const pending = suggestion.status === 'pending';
-    const [detail, setDetail] = useState<BuildSuggestionDetail | null>(null);
+    const known = isKnown(suggestion.entityType);
+    const kind = typeText(suggestion.entityType, text);
+    const [detail, setDetail] = useState<SuggestionDetail | null>(null);
     const [detailFailed, setDetailFailed] = useState(false);
     const [busy, setBusy] = useState(false);
     // The API's reasons when it refused to save the suggested computer. The suggestion stays waiting.
     const [errors, setErrors] = useState<string[]>([]);
 
     useEffect(() => {
-        if (!pending) return;
+        if (!pending || !known) return;
         let current = true;
-        BuildSuggestionService.get(suggestion.id)
+        SuggestionService.get(suggestion.id)
             .then(found => { if (current) setDetail(found); })
             .catch(() => { if (current) setDetailFailed(true); });
         return () => { current = false; };
-    }, [pending, suggestion.id]);
+    }, [pending, known, suggestion.id]);
 
     /** Handles a refusal both actions share, giving its reload. Null when it is not one of them. */
     const refused = (err: unknown) => {
@@ -72,10 +106,10 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         setBusy(true);
         setErrors([]);
         try {
-            await BuildSuggestionService.approve(suggestion.id);
+            await SuggestionService.approve(suggestion.id);
         } catch (err) {
             const message = err instanceof Error ? err.message : '';
-            // A deleted suggestion or computer: the reload takes the card away.
+            // A deleted suggestion or item: the reload takes the card away.
             const reload = refused(err) ?? (message === SUGGESTION_GONE ? onDone() : null);
             if (reload) {
                 await reload;
@@ -83,7 +117,7 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
                 return;
             }
             setBusy(false);
-            // The computer was saved at the same moment. The suggestion still waits, so the admin can try again.
+            // The item was saved at the same moment. The suggestion still waits, so the admin can try again.
             if (apiErrorCode(err) === 'suggestionBusy') {
                 toast.error(text.approveFailed);
                 return;
@@ -95,7 +129,7 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
             else toast.error(text.approveFailed);
             return;
         }
-        toast.success(text.approved);
+        toast.success(kind.approved);
         await onDone();
         setBusy(false);
     };
@@ -104,7 +138,7 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         setBusy(true);
         setErrors([]);
         try {
-            await BuildSuggestionService.reject(suggestion.id);
+            await SuggestionService.reject(suggestion.id);
         } catch (err) {
             const reload = refused(err);
             if (reload) {
@@ -127,13 +161,18 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
         <article id={`suggestion-${suggestion.id}`} aria-labelledby={titleId} className="scroll-mt-24 rounded-2xl border border-gray-200 px-5 py-4">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h3 id={titleId} className="font-bold text-gray-900 break-words">
-                        <Link href={localeHref(locale, `/admin/builds?edit=${suggestion.buildId}`)} className="hover:underline">
-                            {suggestion.buildTitle}
-                        </Link>
-                    </h3>
+                    <p className="text-xs font-bold uppercase tracking-wide text-gray-500">{kind.kind}</p>
+                    <h3 id={titleId} className="font-bold text-gray-900 break-words">{titleOf(suggestion, text)}</h3>
                     <p className="text-sm text-gray-500">
-                        {fillTemplate(text.byline, { client: suggestion.clientName, time: formatDateTime(suggestion.createdAt, locale) })}
+                        <span>{fillTemplate(text.byline, { client: suggestion.clientName, time: formatDateTime(suggestion.createdAt, locale) })}</span>
+                        {known && kind.open && suggestion.title !== '' && (
+                            <>
+                                {' · '}
+                                <Link href={localeHref(locale, `${EDITORS[suggestion.entityType]}?edit=${suggestion.entityId}`)} className="text-gray-900 underline underline-offset-2">
+                                    {kind.open}
+                                </Link>
+                            </>
+                        )}
                     </p>
                 </div>
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_TONES[suggestion.status]}`}>
@@ -147,15 +186,17 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
 
             {suggestion.status === 'outdated' && (
                 <p className="text-sm text-gray-500">
-                    {suggestion.outdatedReason ? `${outdatedText(suggestion.outdatedReason, text.outdatedReasons)} ` : ''}
+                    {suggestion.outdatedReason ? `${outdatedText(suggestion.outdatedReason, suggestion.entityType, text)} ` : ''}
                     {fillTemplate(text.askAgain, { client: suggestion.clientName })}
                 </p>
             )}
 
             {pending && (
                 <>
-                    {detail ? (
-                        <SuggestionDiff current={detail.current} proposed={detail.proposed} />
+                    {!known ? (
+                        <p className="text-sm text-gray-500">{text.cannotShow}</p>
+                    ) : detail ? (
+                        <Changes detail={detail} />
                     ) : detailFailed ? (
                         <p className="text-sm text-red-700">{text.detailFailed}</p>
                     ) : (
@@ -197,7 +238,7 @@ export default function AdminSuggestionsPage() {
     const { dict } = useDictionary();
     const text = dict.admin.suggestions;
     const [tab, setTab] = useState<Tab>('pending');
-    const [suggestions, setSuggestions] = useState<BuildSuggestion[]>([]);
+    const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [count, setCount] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
@@ -207,10 +248,10 @@ export default function AdminSuggestionsPage() {
 
     const load = useCallback((which: Tab): Promise<void> => {
         const mine = ++run.current;
-        BuildSuggestionService.count()
+        SuggestionService.count()
             .then(pending => { if (mine === run.current) setCount(pending); })
             .catch(() => { /* The tab works without the number. */ });
-        return BuildSuggestionService.list(which === 'pending' ? 'pending' : undefined)
+        return SuggestionService.list(which === 'pending' ? 'pending' : undefined)
             .then(list => {
                 if (mine !== run.current) return;
                 setSuggestions(which === 'pending' ? list : list.filter(s => s.status !== 'pending'));
@@ -257,12 +298,12 @@ export default function AdminSuggestionsPage() {
         const { suggestion } = refusal;
         const reloaded = load(tab);
         // The reason as the suggestion now holds it, or the API's message when it cannot be read again.
-        const reason = await BuildSuggestionService.get(suggestion.id)
+        const reason = await SuggestionService.get(suggestion.id)
             .then(found => found.suggestion.outdatedReason ?? refusal.message)
             .catch(() => refusal.message);
         setNotice({
             variant: 'warning',
-            message: fillTemplate(text.outdated, { title: suggestion.buildTitle, reason: outdatedText(reason, text.outdatedReasons), client: suggestion.clientName }).replace(/ {2,}/g, ' '),
+            message: fillTemplate(text.outdated, { title: titleOf(suggestion, text), reason: outdatedText(reason, suggestion.entityType, text), client: suggestion.clientName }).replace(/ {2,}/g, ' '),
         });
         await reloaded;
     };

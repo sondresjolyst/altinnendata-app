@@ -350,13 +350,45 @@
     },
     "suggestions": {
       "title": "Suggestions",
-      "lead": "Changes Claude wants to make to computers that are published or sold. Nothing changes until you approve.",
+      "lead": "Changes Claude wants to make to content that is published or sold. Nothing changes until you approve.",
       "card": "Approve or reject changes from Claude.",
       "cardPending": "{n} waiting",
       "tabPending": "Waiting",
       "tabPendingCount": "Waiting ({n})",
       "tabDecided": "Handled",
+      "deletedTitle": "Deleted",
       "byline": "{client} · {time}",
+      "types": {
+        "build": {
+          "kind": "Computer",
+          "open": "Open the computer",
+          "approved": "The suggestion is approved. The computer is updated.",
+          "changed": "The computer was changed after the suggestion was made.",
+          "noticeOne": "{client} has 1 suggestion for this computer.",
+          "notice": "{client} has {n} suggestions for this computer."
+        },
+        "article": {
+          "kind": "Article",
+          "open": "Open the article",
+          "approved": "The suggestion is approved. The article is updated.",
+          "changed": "The article was changed after the suggestion was made.",
+          "noticeOne": "{client} has 1 suggestion for this article.",
+          "notice": "{client} has {n} suggestions for this article."
+        },
+        "faq": {
+          "kind": "Question",
+          "open": "Open the question",
+          "approved": "The suggestion is approved. The question is updated.",
+          "changed": "The question was changed after the suggestion was made.",
+          "noticeOne": "{client} has 1 suggestion for this question.",
+          "notice": "{client} has {n} suggestions for this question."
+        }
+      },
+      "unknownType": {
+        "kind": "Content",
+        "approved": "The suggestion is approved.",
+        "changed": "The content was changed after the suggestion was made."
+      },
       "reason": "Reason:",
       "field": "Field",
       "now": "Now",
@@ -373,12 +405,10 @@
       "askAgain": "Ask {client} to make a new suggestion.",
       "approve": "Approve",
       "reject": "Reject",
-      "approved": "The suggestion is approved. The computer is updated.",
       "rejected": "The suggestion is rejected.",
       "outdated": "The suggestion for “{title}” was not approved. {reason} Ask {client} to make a new suggestion.",
       "outdatedReasons": {
-        "held": "The computer is in an active checkout.",
-        "changed": "The computer was changed after the suggestion was made."
+        "held": "The computer is in an active checkout."
       },
       "decided": "The suggestion has already been handled. The list is updated.",
       "invalid": "The suggestion cannot be approved because it has errors. Ask {client} to fix these:",
@@ -386,11 +416,10 @@
       "rejectFailed": "Could not reject the suggestion. Try again.",
       "loadFailed": "Could not load the suggestions. Reload the page.",
       "detailFailed": "Could not show the changes. Reload the page.",
+      "cannotShow": "The changes cannot be shown.",
       "noPending": "No suggestions are waiting.",
       "noDecided": "No suggestions have been handled yet.",
       "noChanges": "The suggestion changes nothing.",
-      "noticeOne": "{client} has 1 suggestion for this computer.",
-      "notice": "{client} has {n} suggestions for this computer.",
       "noticeLinkOne": "See the suggestion",
       "noticeLinkMany": "See the suggestions",
       "fields": {
@@ -409,6 +438,23 @@
         "parts": "Parts",
         "images": "Images"
       },
+      "articleFields": {
+        "title": "Title",
+        "summary": "Summary",
+        "body": "Text",
+        "cover": "Cover image"
+      },
+      "faqFields": {
+        "question": "Question",
+        "answer": "Answer"
+      },
+      "imageLine": "Image: {alt}",
+      "imageNoAlt": "Image",
+      "hiddenBlock": "Hidden block",
+      "headingAdded": "Made a heading",
+      "headingRemoved": "No longer a heading",
+      "coverNow": "The cover image now",
+      "coverProposed": "Suggested cover image",
       "inLanguage": "{field} ({language})",
       "languages": {
         "no": "Norwegian",
@@ -558,6 +604,8 @@
     "buildCreated": "The computer has been created",
     "buildSaveFailed": "Could not save the computer",
     "buildChanged": "The computer was changed after you opened the form. Reload the page to see the changes.",
+    "articleChanged": "The article was changed after you opened the form. Reload the page to see the changes.",
+    "faqChanged": "The question was changed after you opened the form. Reload the page to see the changes.",
     "draftFound": "You have an unsaved draft.",
     "restoreDraft": "Restore the draft",
     "discardDraft": "Discard the draft",

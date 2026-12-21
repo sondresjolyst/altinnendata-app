@@ -4,7 +4,7 @@ import BuildForm from '@/app/[locale]/(protected)/admin/builds/BuildForm';
 import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { getDictionary } from '@/i18n/dictionaries';
 import type { BuildAdmin } from '@/services/buildService';
-import type { BuildSuggestion } from '@/services/buildSuggestionService';
+import type { Suggestion } from '@/services/suggestionService';
 import { resetTestMocks } from '@sjolystinnovation/app-kit/testing';
 
 const dict = getDictionary('no');
@@ -16,7 +16,7 @@ vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing'
 vi.mock('@/services/buildClassService', () => ({ default: { list: async () => [] } }));
 vi.mock('@/services/componentConditionService', () => ({ default: { list: async () => [] } }));
 vi.mock('@/services/componentService', () => ({ default: { getTree: async () => [] } }));
-vi.mock('@/services/buildSuggestionService', () => ({ default: suggestions }));
+vi.mock('@/services/suggestionService', () => ({ default: suggestions }));
 
 const existing: BuildAdmin = {
     id: 7,
@@ -40,16 +40,16 @@ const existing: BuildAdmin = {
     allPartsHaveCondition: true,
 };
 
-const pending = (id: number, buildId: number, clientName = 'Claude'): BuildSuggestion => ({
+const pending = (id: number, buildId: number, clientName = 'Claude'): Suggestion => ({
     id,
-    buildId,
-    buildTitle: 'Ryzen-maskin',
-    buildSlug: 'ryzen',
+    entityType: 'build',
+    entityId: buildId,
+    title: 'Ryzen-maskin',
+    slugOrAnchor: 'ryzen',
     clientName,
     reason: 'Ny pris',
     status: 'pending',
     createdAt: '2026-12-20T10:00:00Z',
-    baseUpdatedAt: '2026-10-18T10:05:00Z',
     decidedAt: null,
     outdatedReason: null,
 });
@@ -70,7 +70,7 @@ describe('the suggestion notice in the build editor', () => {
         expect(await screen.findByText('Claude har 1 forslag til denne datamaskinen.')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: text.noticeLinkOne })).toHaveAttribute('href', '/no/admin/suggestions#suggestion-4');
         expect(suggestions.list).toHaveBeenCalledTimes(1);
-        expect(suggestions.list).toHaveBeenCalledWith('pending');
+        expect(suggestions.list).toHaveBeenCalledWith('pending', 'build');
     });
 
     it('names the app that made them and counts them', async () => {
