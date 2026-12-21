@@ -76,7 +76,8 @@ const SuggestionService = {
      */
     approve: async (id: number) => {
         const suggestion = await request(() => axiosInstance.post<Suggestion>(`${BASE}/${id}/approve`), APPROVE_FALLBACK, APPROVE_ERRORS);
-        await revalidateTarget(TARGETS[suggestion.entityType] ?? REVALIDATE_TARGETS.builds);
+        // A kind of item this app does not know has no pages here to clear.
+        if (Object.hasOwn(TARGETS, suggestion.entityType)) await revalidateTarget(TARGETS[suggestion.entityType]);
         return suggestion;
     },
 

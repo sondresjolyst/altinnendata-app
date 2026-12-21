@@ -99,6 +99,50 @@ describe('ArticleSuggestionDiff', () => {
         expect(within(cover).getByRole('img').getAttribute('src')).toContain('cover-2');
     });
 
+    it('shows a plain line replaced by a heading without the line marks', () => {
+        const sections = (body: string) => [textBlock('a', '', body)];
+        view(
+            article({ translations: [translation({ sections: sections('Gammel tekst her.') })] }),
+            article({ translations: [translation({ sections: sections('## Ny overskrift') })] }),
+        );
+
+        const body = row('Tekst (norsk)');
+        expect(body.textContent).not.toMatch(/[\uE000\uE001]/);
+        expect(within(body).getByText('overskrift').tagName).toBe('INS');
+        expect(within(body).getByText('overskrift').closest('strong')).not.toBeNull();
+        expect(within(body).getByText('Gjort om til overskrift')).toBeInTheDocument();
+    });
+
+    it('shows a heading turned into plain text and back as a change', () => {
+        const sections = (body: string) => [textBlock('a', '', body)];
+        const heading = article({ translations: [translation({ sections: sections('## Ytelse\nHolder til 1080p.') })] });
+        const plain = article({ translations: [translation({ sections: sections('Ytelse\nHolder til 1080p.') })] });
+
+        const { unmount } = view(heading, plain);
+        let body = row('Tekst (norsk)');
+        expect(within(body).getByText('Ikke lenger overskrift')).toBeInTheDocument();
+        expect(within(body).getByText('Ytelse').closest('strong')).toBeNull();
+        expect(body.textContent).not.toMatch(/[\uE000\uE001]/);
+        unmount();
+
+        view(plain, heading);
+        body = row('Tekst (norsk)');
+        expect(within(body).getByText('Gjort om til overskrift')).toBeInTheDocument();
+        expect(within(body).getByText('Ytelse').closest('strong')).not.toBeNull();
+    });
+
+    it('shows an image without alt text as Bilde', () => {
+        const sections = (body: string) => [textBlock('a', '', body), imageBlock('b', '')];
+        view(
+            article({ translations: [translation({ sections: sections('Før.') })] }),
+            article({ translations: [translation({ sections: sections('Etter.') })] }),
+        );
+
+        const body = row('Tekst (norsk)');
+        expect(within(body).getByText('Bilde')).toBeInTheDocument();
+        expect(body).not.toHaveTextContent('Bilde:');
+    });
+
     it('renders in English', () => {
         const sections = [textBlock('a', 'Budsjett', 'Ny tekst.'), imageBlock('b', 'Skjermkort på et bord')];
         view(article(), article({ translations: [translation({ sections })] }), 'en');

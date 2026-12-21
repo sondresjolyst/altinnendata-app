@@ -383,6 +383,11 @@
           "notice": "{client} has {n} suggestions for this question."
         }
       },
+      "unknownType": {
+        "kind": "Content",
+        "approved": "The suggestion is approved.",
+        "changed": "The content was changed after the suggestion was made."
+      },
       "reason": "Reason:",
       "field": "Field",
       "now": "Now",
@@ -410,6 +415,7 @@
       "rejectFailed": "Could not reject the suggestion. Try again.",
       "loadFailed": "Could not load the suggestions. Reload the page.",
       "detailFailed": "Could not show the changes. Reload the page.",
+      "cannotShow": "The changes cannot be shown.",
       "noPending": "No suggestions are waiting.",
       "noDecided": "No suggestions have been handled yet.",
       "noChanges": "The suggestion changes nothing.",
@@ -442,6 +448,9 @@
         "answer": "Answer"
       },
       "imageLine": "Image: {alt}",
+      "imageNoAlt": "Image",
+      "headingAdded": "Made a heading",
+      "headingRemoved": "No longer a heading",
       "coverNow": "The cover image now",
       "coverProposed": "Suggested cover image",
       "inLanguage": "{field} ({language})",

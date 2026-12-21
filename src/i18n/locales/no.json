@@ -383,6 +383,11 @@
           "notice": "{client} har {n} forslag til dette spørsmålet."
         }
       },
+      "unknownType": {
+        "kind": "Innhold",
+        "approved": "Forslaget er godkjent.",
+        "changed": "Innholdet er endret etter at forslaget ble laget."
+      },
       "reason": "Begrunnelse:",
       "field": "Felt",
       "now": "Nå",
@@ -410,6 +415,7 @@
       "rejectFailed": "Kunne ikke avvise forslaget. Prøv igjen.",
       "loadFailed": "Kunne ikke laste forslagene. Last siden på nytt.",
       "detailFailed": "Kunne ikke vise endringene. Last siden på nytt.",
+      "cannotShow": "Endringene kan ikke vises.",
       "noPending": "Ingen forslag venter.",
       "noDecided": "Ingen forslag er behandlet ennå.",
       "noChanges": "Forslaget endrer ingenting.",
@@ -442,6 +448,9 @@
         "answer": "Svar"
       },
       "imageLine": "Bilde: {alt}",
+      "imageNoAlt": "Bilde",
+      "headingAdded": "Gjort om til overskrift",
+      "headingRemoved": "Ikke lenger overskrift",
       "coverNow": "Forsidebildet nå",
       "coverProposed": "Foreslått forsidebilde",
       "inLanguage": "{field} ({language})",

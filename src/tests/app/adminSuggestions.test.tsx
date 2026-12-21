@@ -405,4 +405,20 @@ describe('the Forslag page with articles and questions', () => {
         expect(within(screen.getByRole('article', { name: 'Hvor lang garanti får jeg?' })).getByRole('link', { name: 'Open the question' })).toBeInTheDocument();
         expect(screen.getByText('Changes Claude wants to make to content that is published or sold. Nothing changes until you approve.')).toBeInTheDocument();
     });
+
+    it('shows a kind of item it does not know without a link or changes, and can still decide it', async () => {
+        const other = { ...suggestion({ id: 20, entityId: 3, title: 'Noe nytt' }), entityType: 'video' } as unknown as Suggestion;
+        service.list.mockResolvedValue([other]);
+        service.reject.mockResolvedValue({ ...other, status: 'rejected' });
+        view();
+
+        const card = await screen.findByRole('article', { name: 'Noe nytt' });
+        expect(within(card).getByText('Innhold')).toBeInTheDocument();
+        expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+        expect(within(card).getByText('Endringene kan ikke vises.')).toBeInTheDocument();
+        expect(service.get).not.toHaveBeenCalled();
+
+        fireEvent.click(within(card).getByRole('button', { name: text.reject }));
+        await waitFor(() => expect(service.reject).toHaveBeenCalledWith(20));
+    });
 });

@@ -37,4 +37,10 @@ describe('SuggestionService', () => {
         expect(mocks.post).toHaveBeenCalledWith('/admin/suggestions/5/approve');
         expect(mocks.revalidate).toHaveBeenCalledWith(target);
     });
+
+    it('clears no pages for a kind of item it does not know', async () => {
+        mocks.post.mockResolvedValue({ data: { id: 6, entityType: 'video', status: 'approved' } });
+        await SuggestionService.approve(6);
+        expect(mocks.revalidate).not.toHaveBeenCalled();
+    });
 });

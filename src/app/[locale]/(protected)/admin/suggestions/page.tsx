@@ -33,11 +33,15 @@ const EDITORS: Record<SuggestionType, string> = {
 
 type SuggestionText = ReturnType<typeof useDictionary>['dict']['admin']['suggestions'];
 
-/** The words for a kind of item. A kind the page does not know reads as a computer. */
-const typeText = (type: SuggestionType, text: SuggestionText) => text.types[type] ?? text.types.build;
+/** True for the kinds of item this page can show. The API may know more. */
+const isKnown = (type: string): type is SuggestionType => Object.hasOwn(EDITORS, type);
+
+/** The words for a kind of item, with the general words for a kind the page does not know. */
+const typeText = (type: string, text: SuggestionText): { kind: string; approved: string; changed: string; open?: string } =>
+    isKnown(type) ? text.types[type] : text.unknownType;
 
 /** The text for an outdated reason. The API sends a code for the reasons it knows, and other text as it is. */
-function outdatedText(reason: string, type: SuggestionType, text: SuggestionText) {
+function outdatedText(reason: string, type: string, text: SuggestionText) {
     if (reason === 'changed') return typeText(type, text).changed;
     const reasons: Record<string, string> = text.outdatedReasons;
     return Object.hasOwn(reasons, reason) ? reasons[reason] : reason;
@@ -64,6 +68,8 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
     const { locale, dict } = useDictionary();
     const text = dict.admin.suggestions;
     const pending = suggestion.status === 'pending';
+    const known = isKnown(suggestion.entityType);
+    const kind = typeText(suggestion.entityType, text);
     const [detail, setDetail] = useState<SuggestionDetail | null>(null);
     const [detailFailed, setDetailFailed] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -71,13 +77,13 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
     const [errors, setErrors] = useState<string[]>([]);
 
     useEffect(() => {
-        if (!pending) return;
+        if (!pending || !known) return;
         let current = true;
         SuggestionService.get(suggestion.id)
             .then(found => { if (current) setDetail(found); })
             .catch(() => { if (current) setDetailFailed(true); });
         return () => { current = false; };
-    }, [pending, suggestion.id]);
+    }, [pending, known, suggestion.id]);
 
     /** Handles a refusal both actions share, giving its reload. Null when it is not one of them. */
     const refused = (err: unknown) => {
@@ -147,7 +153,6 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
     };
 
     const titleId = `suggestion-${suggestion.id}-title`;
-    const kind = typeText(suggestion.entityType, text);
 
     return (
         <article id={`suggestion-${suggestion.id}`} aria-labelledby={titleId} className="scroll-mt-24 rounded-2xl border border-gray-200 px-5 py-4">
@@ -157,10 +162,14 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
                     <h3 id={titleId} className="font-bold text-gray-900 break-words">{suggestion.title}</h3>
                     <p className="text-sm text-gray-500">
                         <span>{fillTemplate(text.byline, { client: suggestion.clientName, time: formatDateTime(suggestion.createdAt, locale) })}</span>
-                        {' · '}
-                        <Link href={localeHref(locale, `${EDITORS[suggestion.entityType] ?? EDITORS.build}?edit=${suggestion.entityId}`)} className="text-gray-900 underline underline-offset-2">
-                            {kind.open}
-                        </Link>
+                        {known && kind.open && (
+                            <>
+                                {' · '}
+                                <Link href={localeHref(locale, `${EDITORS[suggestion.entityType]}?edit=${suggestion.entityId}`)} className="text-gray-900 underline underline-offset-2">
+                                    {kind.open}
+                                </Link>
+                            </>
+                        )}
                     </p>
                 </div>
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_TONES[suggestion.status]}`}>
@@ -181,7 +190,9 @@ function SuggestionCard({ suggestion, onDone, onRefused }: {
 
             {pending && (
                 <>
-                    {detail ? (
+                    {!known ? (
+                        <p className="text-sm text-gray-500">{text.cannotShow}</p>
+                    ) : detail ? (
                         <Changes detail={detail} />
                     ) : detailFailed ? (
                         <p className="text-sm text-red-700">{text.detailFailed}</p>

@@ -8,9 +8,9 @@ import type { ArticleAdmin, ArticleSection, ArticleTranslation } from '@/service
 import DiffTable, { delClass, insClass, localeOrder, textRow, type DiffRow } from './DiffTable';
 
 // Private use characters mark the kind of a line in the body text, so the word diff keeps them with the line.
-const HEADING = '';
-const IMAGE = '';
-const MARK = /^([]) ?/;
+const HEADING = '\uE000';
+const IMAGE = '\uE001';
+const MARKS = /[\uE000\uE001] ?/g;
 
 /**
  * The visible blocks of an article body as lines of text, in order. Headings, and markdown headings in a text
@@ -52,33 +52,67 @@ function diffLines(parts: DiffPart[]): DiffPart[][] {
     return lines.filter(line => line.some(part => part.text.trim() !== ''));
 }
 
-/** The body as lines, with the changed words marked, headings in bold and images as a muted line. */
-function BodyDiff({ before, after, imageLine }: { before: string; after: string; imageLine: string }) {
+type LineKind = 'heading' | 'image' | 'text';
+
+/** The kind of a line from the mark its first word carries, or null when the parts hold no text. */
+function kindOf(parts: DiffPart[]): LineKind | null {
+    const first = parts.find(part => part.text.trim() !== '');
+    if (!first) return null;
+    const mark = first.text.trimStart()[0];
+    return mark === HEADING ? 'heading' : mark === IMAGE ? 'image' : 'text';
+}
+
+const changeTag = 'ml-1.5 rounded bg-amber-100 px-1 text-xs font-semibold text-amber-800';
+
+interface BodyText {
+    imageLine: string;
+    imageNoAlt: string;
+    headingAdded: string;
+    headingRemoved: string;
+}
+
+/**
+ * The body as lines, with the changed words marked, headings in bold and images as a muted line. A line's kind
+ * before comes from its removed and kept words, and after from its added and kept words. When it differs, the
+ * change shows: an image label as removed or added, and a tag for a heading that came or went.
+ */
+function BodyDiff({ before, after, text }: { before: string; after: string; text: BodyText }) {
     const lines = diffLines(wordDiff(before, after));
     return (
         <div className="space-y-1 break-words">
             {lines.map((line, i) => {
-                // The line's kind comes from the mark at its start, which is taken off before it is shown.
-                const first = line.findIndex(part => part.text.trim() !== '');
-                const kind = MARK.exec(line[first].text)?.[1];
-                const parts = line.map((part, j) => (j === first ? { ...part, text: part.text.replace(MARK, '') } : part))
-                    .filter(part => part.text !== '');
+                const oldSide = kindOf(line.filter(part => part.type !== 'ins'));
+                const newSide = kindOf(line.filter(part => part.type !== 'del'));
+                const oldKind = oldSide ?? newSide;
+                const kind = newSide ?? oldSide;
+                const kindChanged = oldSide !== null && newSide !== null && oldSide !== newSide;
+
+                const parts = line.map(part => ({ ...part, text: part.text.replace(MARKS, '') })).filter(part => part.text !== '');
                 const plain = parts.every(part => part.type === 'same');
+                const words = parts.map(part => part.text).join('');
                 const content: ReactNode = plain
-                    ? parts.map(part => part.text).join('')
+                    ? words
                     : parts.map((part, j) =>
                         part.type === 'del' ? <del key={j} className={delClass}>{part.text}</del>
                             : part.type === 'ins' ? <ins key={j} className={insClass}>{part.text}</ins>
                                 : <span key={j}>{part.text}</span>);
-                if (kind === HEADING) return <strong key={i} className="block font-bold">{content}</strong>;
-                if (kind === IMAGE) {
-                    return (
-                        <div key={i} className="text-gray-500">
-                            {plain ? fillTemplate(imageLine, { alt: String(content) }) : <>{fillTemplate(imageLine, { alt: '' })}{content}</>}
-                        </div>
-                    );
+
+                const wasImage = oldKind === 'image';
+                const isImage = kind === 'image';
+                const empty = words.trim() === '';
+                let shown: ReactNode = content;
+                if (wasImage || isImage) {
+                    const label = empty ? text.imageNoAlt : fillTemplate(text.imageLine, { alt: '' });
+                    if (!kindChanged && plain) shown = empty ? text.imageNoAlt : fillTemplate(text.imageLine, { alt: words });
+                    else if (!kindChanged) shown = <>{label}{content}</>;
+                    else shown = <>{isImage ? <ins className={insClass}>{label}</ins> : <del className={delClass}>{label}</del>}{content}</>;
                 }
-                return <div key={i}>{content}</div>;
+                const tag = kindChanged && (kind === 'heading' || oldKind === 'heading')
+                    ? <span className={changeTag}>{kind === 'heading' ? text.headingAdded : text.headingRemoved}</span>
+                    : null;
+
+                if (kind === 'heading') return <div key={i}><strong className="font-bold">{shown}</strong>{tag}</div>;
+                return <div key={i} className={isImage ? 'text-gray-500' : undefined}>{shown}{tag}</div>;
             })}
         </div>
     );
@@ -108,10 +142,10 @@ export default function ArticleSuggestionDiff({ current, proposed }: { current: 
         const bodyAfter = bodyText(after?.sections ?? []);
         if (bodyBefore !== bodyAfter) {
             const body = (value: string) => (value
-                ? <BodyDiff before={value} after={value} imageLine={text.imageLine} />
+                ? <BodyDiff before={value} after={value} text={text} />
                 : empty);
             rows.push(bodyBefore && bodyAfter
-                ? { key: `body-${code}`, label: label('body'), wide: <div lang={code}><BodyDiff before={bodyBefore} after={bodyAfter} imageLine={text.imageLine} /></div> }
+                ? { key: `body-${code}`, label: label('body'), wide: <div lang={code}><BodyDiff before={bodyBefore} after={bodyAfter} text={text} /></div> }
                 : { key: `body-${code}`, label: label('body'), before: <div lang={code}>{body(bodyBefore)}</div>, after: <div lang={code}>{body(bodyAfter)}</div> });
         }
     }
