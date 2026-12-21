@@ -64,6 +64,8 @@ export interface ArticleInput {
     published: boolean;
     coverImageId: string | null;
     translations: ArticleTranslation[];
+    /** The `updatedAt` the form loaded. The API refuses an update with `articleChanged` when the article was saved since. */
+    expectedUpdatedAt?: string;
 }
 
 const publicClient = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL });

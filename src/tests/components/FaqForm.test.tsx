@@ -169,6 +169,18 @@ describe('FaqForm', () => {
             expect(await screen.findByText(text.changed)).toBeInTheDocument();
         });
 
+        it('says the question changed on 409 faqChanged and keeps what was typed', async () => {
+            service.update.mockRejectedValue(Object.assign(new Error('The question was changed by someone else.'), { errorCode: 'faqChanged' }));
+            const { onSaved } = renderForm(item());
+            type(text.question, 'Mitt nye spørsmål');
+            fireEvent.click(saveButton());
+
+            expect(await screen.findByText(dict.admin.faqChanged)).toBeInTheDocument();
+            expect(toastSpies.error).toHaveBeenCalledWith(dict.admin.faqChanged);
+            expect(field(text.question)).toHaveValue('Mitt nye spørsmål');
+            expect(onSaved).not.toHaveBeenCalled();
+        });
+
         it('shows its own text when a save fails for another reason', async () => {
             service.update.mockRejectedValue(new Error('Failed to update FAQ item'));
             renderForm(item());
@@ -211,6 +223,7 @@ describe('FaqForm', () => {
                 { locale: 'no', question: 'Hva betyr «Nesten Ny» egentlig?', answer: 'En blanding.' },
                 en,
             ],
+            expectedUpdatedAt: '2026-12-18T10:00:00Z',
         });
     });
 
@@ -432,6 +445,22 @@ describe('FaqForm version history', () => {
         expect(field(text.answer)).toHaveValue('Gammelt svar');
         expect(versionService.restore).toHaveBeenCalledWith('faq', 4, 1);
         expect(onRestored).toHaveBeenCalledWith(restored);
+    });
+
+    it('saves against the restored item, so the restore is not taken for a change by someone else', async () => {
+        versionService.restore.mockResolvedValue(item({ updatedAt: '2026-12-19T08:00:00Z' }));
+        service.update.mockReset().mockResolvedValue(item());
+        renderForm(item());
+        await openRestore();
+        fireEvent.click(within(await screen.findByRole('dialog', { name: versions.restore })).getByRole('button', { name: versions.restore }));
+        await waitFor(() => expect(versionService.restore).toHaveBeenCalled());
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: versions.restore })).not.toBeInTheDocument());
+
+        type(text.question, 'Etter gjenoppretting');
+        fireEvent.click(saveButton());
+
+        await waitFor(() => expect(service.update).toHaveBeenCalled());
+        expect(service.update.mock.calls[0][1]).toMatchObject({ expectedUpdatedAt: '2026-12-19T08:00:00Z' });
     });
 
     it('is blocked by unsaved changes and restores nothing', async () => {

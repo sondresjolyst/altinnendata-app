@@ -78,6 +78,34 @@ describe('ArticleForm', () => {
         expect(screen.getByText(text.sectionsHelp)).toBeInTheDocument();
     });
 
+    it('sends the updatedAt it loaded with a save, and the new one with the next save', async () => {
+        service.update
+            .mockResolvedValueOnce(article({ updatedAt: '2026-12-19T08:00:00Z' }))
+            .mockResolvedValueOnce(article({ updatedAt: '2026-12-19T09:00:00Z' }));
+        renderForm(article());
+
+        fireEvent.change(screen.getByLabelText(text.title), { target: { value: 'Første' } });
+        fireEvent.click(saveButton());
+        await waitFor(() => expect(service.update).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(saveButton()).not.toBeDisabled());
+        fireEvent.change(screen.getByLabelText(text.title), { target: { value: 'Andre' } });
+        fireEvent.click(saveButton());
+
+        await waitFor(() => expect(service.update).toHaveBeenCalledTimes(2));
+        expect(service.update.mock.calls[0][1]).toMatchObject({ expectedUpdatedAt: '2026-12-18T10:00:00Z' });
+        expect(service.update.mock.calls[1][1]).toMatchObject({ expectedUpdatedAt: '2026-12-19T08:00:00Z' });
+    });
+
+    it('sends no updatedAt on create', async () => {
+        service.create.mockResolvedValue(article());
+        renderForm();
+        fireEvent.change(screen.getByLabelText(text.title), { target: { value: 'Treg PC' } });
+        fireEvent.click(saveButton());
+
+        await waitFor(() => expect(service.create).toHaveBeenCalled());
+        expect(service.create.mock.calls[0][0]).not.toHaveProperty('expectedUpdatedAt');
+    });
+
     it('sends no slug on create, then shows the generated slug with its help text', async () => {
         service.create.mockResolvedValue(article());
         const { onSaved } = renderForm();
@@ -303,6 +331,18 @@ describe('ArticleForm', () => {
             expect(screen.queryByText('That image does not exist.')).not.toBeInTheDocument();
         });
 
+        it('says the article changed on 409 articleChanged and keeps what was typed', async () => {
+            service.update.mockRejectedValue(Object.assign(new Error('The article was changed by someone else.'), { errorCode: 'articleChanged' }));
+            const { onSaved } = renderForm(article());
+            fireEvent.change(screen.getByLabelText(text.title), { target: { value: 'Min nye tittel' } });
+            fireEvent.click(saveButton());
+
+            expect(await screen.findByText(dict.admin.articleChanged)).toBeInTheDocument();
+            expect(toastSpies.error).toHaveBeenCalledWith(dict.admin.articleChanged);
+            expect(screen.getByLabelText(text.title)).toHaveValue('Min nye tittel');
+            expect(onSaved).not.toHaveBeenCalled();
+        });
+
         it('shows its own text when a save fails without a reason it knows', async () => {
             service.update.mockRejectedValue(new Error('Failed to update article'));
             renderForm(article());
@@ -379,7 +419,7 @@ describe('ArticleForm', () => {
 
             fireEvent.click(within(dialog).getByRole('button', { name: text.unpublishInstead }));
             await waitFor(() => expect(service.update).toHaveBeenCalled());
-            expect(service.update.mock.calls[0]).toEqual([7, { slug: null, published: false, coverImageId: 'cover-1', translations: saved.translations }]);
+            expect(service.update.mock.calls[0]).toEqual([7, { slug: null, published: false, coverImageId: 'cover-1', translations: saved.translations, expectedUpdatedAt: saved.updatedAt }]);
             expect(service.remove).not.toHaveBeenCalled();
             await waitFor(() => expect(onSaved).toHaveBeenCalled());
             expect(screen.getByRole('switch', { name: text.published })).not.toBeChecked();
@@ -612,6 +652,22 @@ describe('ArticleForm version history', () => {
         // The form is clean, so closing does not ask.
         fireEvent.click(screen.getByRole('button', { name: text.close }));
         expect(screen.queryByText(text.unsavedConfirm)).not.toBeInTheDocument();
+    });
+
+    it('saves against the restored article, so the restore is not taken for a change by someone else', async () => {
+        versionService.restore.mockResolvedValue(article({ updatedAt: '2026-12-19T08:00:00Z' }));
+        service.update.mockReset().mockResolvedValue(article());
+        renderForm(article());
+        await openRestore();
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: versions.restore }));
+        await waitFor(() => expect(versionService.restore).toHaveBeenCalled());
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+        fireEvent.change(screen.getByLabelText(text.title), { target: { value: 'Etter gjenoppretting' } });
+        fireEvent.click(saveButton());
+
+        await waitFor(() => expect(service.update).toHaveBeenCalled());
+        expect(service.update.mock.calls[0][1]).toMatchObject({ expectedUpdatedAt: '2026-12-19T08:00:00Z' });
     });
 
     it('is blocked by unsaved changes and restores nothing', async () => {

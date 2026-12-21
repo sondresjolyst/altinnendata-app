@@ -602,6 +602,8 @@
     "buildCreated": "Datamaskinen er opprettet",
     "buildSaveFailed": "Kunne ikke lagre datamaskinen",
     "buildChanged": "Datamaskinen ble endret etter at du åpnet skjemaet. Last siden på nytt for å se endringene.",
+    "articleChanged": "Artikkelen ble endret etter at du åpnet skjemaet. Last siden på nytt for å se endringene.",
+    "faqChanged": "Spørsmålet ble endret etter at du åpnet skjemaet. Last siden på nytt for å se endringene.",
     "draftFound": "Du har et ulagret utkast.",
     "restoreDraft": "Gjenopprett utkastet",
     "discardDraft": "Forkast utkastet",

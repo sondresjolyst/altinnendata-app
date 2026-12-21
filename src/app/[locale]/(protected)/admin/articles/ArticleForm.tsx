@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { ArrowTopRightOnSquareIcon, EyeIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { apiFieldErrors } from '@sjolystinnovation/app-kit/api';
+import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { ImagePicker } from '@sjolystinnovation/app-kit/sections';
@@ -230,6 +230,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                 summary: drafts[l].summary.trim(),
                 sections: drafts[l].sections,
             })),
+            ...(saved ? { expectedUpdatedAt: saved.updatedAt } : {}),
         };
 
         setSaving(true);
@@ -256,6 +257,12 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
      * `sent` their blocks, so the API's indexes point at the right block.
      */
     const showSaveError = (err: unknown, locales: readonly Locale[], sent: Partial<Record<Locale, { sections: ArticleSection[] }>>) => {
+        if (apiErrorCode(err) === 'articleChanged') {
+            // The form stays as it is, so nothing typed is lost and the draft keeps it too.
+            setProblem(dict.admin.articleChanged);
+            toast.error(dict.admin.articleChanged);
+            return;
+        }
         const fields = apiFieldErrors(err);
         if (fields && Object.keys(fields).length > 0) {
             show(errors.fromApi(fields, locales, sent, imageTexts));
@@ -322,6 +329,7 @@ export default function ArticleForm({ article, onSaved, onClose, onDeleted }: {
                 published: false,
                 coverImageId: saved.coverImageId,
                 translations: saved.translations,
+                expectedUpdatedAt: saved.updatedAt,
             });
             setSaved(result);
             setPublished(false);

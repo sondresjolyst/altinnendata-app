@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from '@sjolystinnovation/app-kit/toast';
 import { TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { apiFieldErrors } from '@sjolystinnovation/app-kit/api';
+import { apiErrorCode, apiFieldErrors } from '@sjolystinnovation/app-kit/api';
 import { LocaleTabs } from '@sjolystinnovation/app-kit/admin';
 import { nbConfirmDialogStrings } from '@sjolystinnovation/app-kit/locales/nb';
 import { Alert, ConfirmDialog, fillTemplate, TextArea, TextInput, Toggle } from '@sjolystinnovation/app-kit/ui';
@@ -82,6 +82,8 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
     const [published, setPublished] = useState(item?.isPublished ?? false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [problem, setProblem] = useState<string | null>(null);
+    // The item's updatedAt as last loaded, saved or restored. A save sends it, so one made from an outdated form is refused.
+    const [loadedAt, setLoadedAt] = useState(item?.updatedAt);
     const [saving, setSaving] = useState(false);
 
     const [baseline, setBaseline] = useState(() => JSON.stringify(valuesOf(item)));
@@ -186,6 +188,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
             anchor: anchor.trim(),
             isPublished: published,
             translations: locales.map(l => ({ locale: l, question: drafts[l].question.trim(), answer: drafts[l].answer.trim() })),
+            ...(item && loadedAt ? { expectedUpdatedAt: loadedAt } : {}),
         };
 
         setSaving(true);
@@ -193,12 +196,17 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
         setErrors({});
         try {
             const result = item ? await FaqService.update(item.id, input) : await FaqService.create(input);
+            setLoadedAt(result.updatedAt);
             toast.success(text.saved);
             onSaved(result);
         } catch (err) {
             const fields = apiFieldErrors(err);
             const message = err instanceof Error ? err.message : '';
-            if (fields && Object.keys(fields).length > 0) show(fromApi(fields, locales));
+            if (apiErrorCode(err) === 'faqChanged') {
+                // The form stays as it is, so nothing typed is lost.
+                setProblem(dict.admin.faqChanged);
+                toast.error(dict.admin.faqChanged);
+            } else if (fields && Object.keys(fields).length > 0) show(fromApi(fields, locales));
             // A 409 carries only its message: the anchor is taken, or another save got there first.
             else if (/anchor/i.test(message)) show({ anchor: text.anchorTaken });
             else if (/changed while saving/i.test(message)) setProblem(text.changed);
@@ -216,6 +224,7 @@ export default function FaqForm({ item, takenAnchors, onSaved, onRestored, onClo
         setAnchorEdited(true);
         setPublished(next.published);
         setBaseline(JSON.stringify(next));
+        setLoadedAt(result.updatedAt);
         setErrors({});
         setProblem(null);
         onRestored?.(result);
