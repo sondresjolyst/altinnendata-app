@@ -56,10 +56,10 @@ function Changes({ detail }: { detail: SuggestionDetail }) {
     }
 }
 
-/** How an approve or reject that the API refused ended, for the page to report and reload. */
-/** The title of the item, or Slettet when the API sends none because the item was deleted. */
+/** The title of the item, or the deleted label when the API sends none because the item was deleted. */
 const titleOf = (suggestion: Suggestion, text: SuggestionText) => suggestion.title || text.deletedTitle;
 
+/** How an approve or reject that the API refused ended, for the page to report and reload. */
 type Refusal = { kind: 'outdated'; suggestion: Suggestion; message: string } | { kind: 'decided' };
 
 function SuggestionCard({ suggestion, onDone, onRefused }: {
