@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.25.0...v1.26.0) (2026-12-22)
+
+
+### Features
+
+* **shop:** show VAT on prices, checkout and invoice details ([#319](https://github.com/sondresjolyst/altinnendata-app/issues/319)) ([a3071d6](https://github.com/sondresjolyst/altinnendata-app/commit/a3071d60ac1fd08b9bb5b59f07f84158630ccd0f))
+
 ## [1.25.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.24.0...v1.25.0) (2026-12-21)
 
 
