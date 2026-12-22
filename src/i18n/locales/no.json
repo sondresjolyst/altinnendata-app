@@ -44,6 +44,7 @@
     "specs": "Spesifikasjoner",
     "price": "Pris",
     "priceFrom": "Pris",
+    "vatIncluded": "inkl. mva",
     "builtOn": "Byggedato",
     "buildClass": "Klasse",
     "condition": "Tilstand",
@@ -155,6 +156,7 @@
     "deliveryNote": "Vi leverer bare i Norge. Les også",
     "privacyLink": "personvernerklæringen",
     "total": "Totalt",
+    "vatPart": "Herav MVA {rate}: {amount}",
     "pay": "Betal med Vipps",
     "paying": "Går til Vipps…",
     "fieldNames": {
@@ -834,7 +836,13 @@
         "reference": "Ordrenummer",
         "vippsReference": "Vipps-referanse",
         "deliveryDate": "Leveringsdato",
-        "deliveryPlace": "Leveringssted"
+        "deliveryPlace": "Leveringssted",
+        "vatRate": "Mva-sats",
+        "line1Net": "Linje 1, beløp eks. mva",
+        "line1Vat": "Linje 1, mva",
+        "line2Net": "Linje 2, beløp eks. mva",
+        "line2Vat": "Linje 2, mva",
+        "vatTotal": "Sum mva"
       },
       "vatLabel": "Merverdiavgift",
       "vatNote": "Ikke registrert i Merverdiavgiftsregisteret.",

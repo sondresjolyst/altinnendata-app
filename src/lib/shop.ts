@@ -1,5 +1,7 @@
 import { kroner, parseKroner } from '@sjolystinnovation/app-kit/payments';
-import type { Dictionary } from '@/i18n/dictionaries';
+import { formatVatRate } from '@/lib/vat';
+import { getDictionary } from '@/i18n/dictionaries';
+import type { Locale } from '@/i18n/config';
 import { ADMIN_ROLE } from '@/lib/roles';
 import type { BuildDetail } from '@/services/buildService';
 import type { AdminOrder, AdminOrderSummary, BuyButtonMode } from '@/services/shopService';
@@ -99,7 +101,8 @@ export function missingInvoiceNumber(order: Pick<AdminOrderSummary, 'status' | '
 }
 
 /** The facts to type into an invoice for the order, in the order an invoice asks for them. */
-export function invoiceDetails(order: AdminOrder, dict: Dictionary): InvoiceDetail[] {
+export function invoiceDetails(order: AdminOrder, locale: Locale): InvoiceDetail[] {
+    const dict = getDictionary(locale);
     const text = dict.admin.shop;
     const labels = text.invoiceFields;
     const details: InvoiceDetail[] = [
@@ -112,12 +115,26 @@ export function invoiceDetails(order: AdminOrder, dict: Dictionary): InvoiceDeta
         details.push({ key: 'address', label: labels.address, value: formatAddress(order) });
     }
 
+    // The amounts include VAT. With VAT, the API gives the VAT part of each line, so nothing is rounded here.
+    const vat = order.vatRateBasisPoints > 0;
     details.push(
         { key: 'line1', label: labels.line1, value: order.buildTitle },
         { key: 'line1Amount', label: labels.line1Amount, value: kroner(order.buildPriceInOre) },
+        ...(vat ? [
+            { key: 'line1Net', label: labels.line1Net, value: kroner(order.buildPriceInOre - order.buildVatInOre) },
+            { key: 'line1Vat', label: labels.line1Vat, value: kroner(order.buildVatInOre) },
+        ] : []),
         { key: 'line2', label: labels.line2, value: order.deliveryLabel },
         { key: 'line2Amount', label: labels.line2Amount, value: kroner(order.deliveryPriceInOre) },
+        ...(vat ? [
+            { key: 'line2Net', label: labels.line2Net, value: kroner(order.deliveryPriceInOre - order.deliveryVatInOre) },
+            { key: 'line2Vat', label: labels.line2Vat, value: kroner(order.deliveryVatInOre) },
+        ] : []),
         { key: 'total', label: labels.total, value: kroner(order.totalInOre) },
+        ...(vat ? [
+            { key: 'vatRate', label: labels.vatRate, value: formatVatRate(order.vatRateBasisPoints, locale) },
+            { key: 'vatTotal', label: labels.vatTotal, value: kroner(order.vatInOre) },
+        ] : []),
         { key: 'orderDate', label: labels.orderDate, value: osloDate(order.createdAt) },
     );
 
@@ -138,6 +155,6 @@ export function invoiceDetails(order: AdminOrder, dict: Dictionary): InvoiceDeta
     const vippsReference = order.vippsReferences?.at(-1)?.reference;
     if (vippsReference) details.push({ key: 'vippsReference', label: labels.vippsReference, value: vippsReference });
 
-    details.push({ key: 'vat', label: dict.admin.shop.vatLabel, value: text.vatNote });
+    if (!vat) details.push({ key: 'vat', label: dict.admin.shop.vatLabel, value: text.vatNote });
     return details;
 }

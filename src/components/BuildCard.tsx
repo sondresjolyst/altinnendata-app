@@ -4,8 +4,9 @@ import { ContentImage } from '@sjolystinnovation/app-kit/ui';
 import { localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatPrice } from '@/lib/format';
+import VatIncluded from './VatIncluded';
 
-export default function BuildCard({ build, locale }: { build: BuildSummary; locale: Locale }) {
+export default function BuildCard({ build, locale, vatIncluded = false }: { build: BuildSummary; locale: Locale; vatIncluded?: boolean }) {
     const dict = getDictionary(locale);
     const availability = dict.builds.availability[build.availability.toLowerCase() as 'available' | 'reserved' | 'sold'];
     const badgeTone = build.availability === 'Sold'
@@ -50,7 +51,11 @@ export default function BuildCard({ build, locale }: { build: BuildSummary; loca
                 {/* Bottom of the card: prices line up across a row whatever the class block above them does. */}
                 <div className="mt-auto flex items-end justify-between gap-3 pt-3">
                     {build.priceNok != null && (
-                        <p className="text-xl font-extrabold text-gray-900">{formatPrice(build.priceNok, locale)}</p>
+                        <p className="text-xl font-extrabold text-gray-900">
+                            {formatPrice(build.priceNok, locale)}
+                            {/* A sold build was sold before VAT registration, so the note would mislead there. */}
+                            {vatIncluded && build.availability !== 'Sold' && <VatIncluded locale={locale} className="mt-0.5 block text-xs" />}
+                        </p>
                     )}
                     {build.buildClass && (
                         <p className="ml-auto max-w-[60%] text-right">

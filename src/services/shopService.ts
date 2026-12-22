@@ -123,6 +123,14 @@ export interface AdminOrder {
     buildSlug: string;
     buildPriceInOre: number;
     totalInOre: number;
+    /** The VAT rate when the order was made, in basis points: 2500 is 25 %. Zero before VAT registration. */
+    vatRateBasisPoints: number;
+    /** The VAT part of the build price, included in it. */
+    buildVatInOre: number;
+    /** The VAT part of the delivery price, included in it. */
+    deliveryVatInOre: number;
+    /** The VAT part of the total. */
+    vatInOre: number;
     capturedInOre: number;
     refundedInOre: number;
     isTest: boolean;

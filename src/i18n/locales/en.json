@@ -44,6 +44,7 @@
     "specs": "Specifications",
     "price": "Price",
     "priceFrom": "Price",
+    "vatIncluded": "incl. VAT",
     "builtOn": "Built",
     "buildClass": "Class",
     "condition": "Condition",
@@ -155,6 +156,7 @@
     "deliveryNote": "We only deliver in Norway. Also read the",
     "privacyLink": "privacy notice",
     "total": "Total",
+    "vatPart": "Of which VAT {rate}: {amount}",
     "pay": "Pay with Vipps",
     "paying": "Going to Vipps…",
     "fieldNames": {
@@ -834,7 +836,13 @@
         "reference": "Order number",
         "vippsReference": "Vipps reference",
         "deliveryDate": "Delivery date",
-        "deliveryPlace": "Place of delivery"
+        "deliveryPlace": "Place of delivery",
+        "vatRate": "VAT rate",
+        "line1Net": "Line 1, amount excl. VAT",
+        "line1Vat": "Line 1, VAT",
+        "line2Net": "Line 2, amount excl. VAT",
+        "line2Vat": "Line 2, VAT",
+        "vatTotal": "Total VAT"
       },
       "vatLabel": "VAT",
       "vatNote": "Not registered in the VAT Register.",

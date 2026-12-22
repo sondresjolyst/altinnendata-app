@@ -39,6 +39,16 @@ describe('getCompanyInfo', () => {
             new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }),
         );
 
+    it('tags the read so a settings save purges it, and reads live for the checkout', async () => {
+        const fetch = respond({});
+
+        await getCompanyInfo();
+        expect(fetch.mock.calls[0][1]).toMatchObject({ next: { tags: ['company'] } });
+
+        await getCompanyInfo({ live: true });
+        expect(fetch.mock.calls[1][1]).toEqual({ next: { revalidate: 0 } });
+    });
+
     it('passes the structured address parts through', async () => {
         respond({ streetAddress: 'Mårvegen 21a', postalCode: '4347', addressLocality: 'Lye', addressRegion: 'Rogaland' });
 

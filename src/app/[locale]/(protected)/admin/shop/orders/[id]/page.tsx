@@ -333,7 +333,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
                 <p className="text-sm text-gray-600">{text.invoiceNote}</p>
                 <p className="text-sm text-gray-600">{text.settlementNote}</p>
                 <div className="divide-y divide-gray-100">
-                    {invoiceDetails(order, dict).map(detail => (
+                    {invoiceDetails(order, locale).map(detail => (
                         <CopyField key={detail.key} label={detail.label} value={detail.value} />
                     ))}
                 </div>
