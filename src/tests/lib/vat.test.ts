@@ -24,7 +24,7 @@ describe('vatPartInOre', () => {
 
 describe('vatOfLinesInOre', () => {
     it('rounds each line before summing', () => {
-        // Each line alone is 0.6 Ã¸re and rounds to 1. Summed first it would be 1.2 and round to 1.
+        // Each line alone is 0.6 øre and rounds to 1. Summed first it would be 1.2 and round to 1.
         expect(vatOfLinesInOre([3, 3])).toBe(2);
         expect(vatOfLinesInOre([999000, 30000])).toBe(205800);
     });
