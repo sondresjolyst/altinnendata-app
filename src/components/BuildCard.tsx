@@ -53,7 +53,8 @@ export default function BuildCard({ build, locale, vatIncluded = false }: { buil
                     {build.priceNok != null && (
                         <p className="text-xl font-extrabold text-gray-900">
                             {formatPrice(build.priceNok, locale)}
-                            {vatIncluded && <VatIncluded locale={locale} className="mt-0.5 block text-xs" />}
+                            {/* A sold build was sold before VAT registration, so the note would mislead there. */}
+                            {vatIncluded && build.availability !== 'Sold' && <VatIncluded locale={locale} className="mt-0.5 block text-xs" />}
                         </p>
                     )}
                     {build.buildClass && (

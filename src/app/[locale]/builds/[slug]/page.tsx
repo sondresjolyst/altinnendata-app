@@ -111,7 +111,8 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                     {build.priceNok != null && (
                         <p className="mt-6 text-3xl font-extrabold text-gray-900">
                             {formatPrice(build.priceNok, locale)}
-                            {company.vatRegistered && <VatIncluded locale={locale} />}
+                            {/* A sold build was sold before VAT registration, so the note would mislead there. */}
+                            {company.vatRegistered && status !== 'sold' && <VatIncluded locale={locale} />}
                         </p>
                     )}
 

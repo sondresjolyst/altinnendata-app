@@ -67,8 +67,8 @@ beforeEach(() => {
 });
 
 describe('build page price', () => {
-    const renderPriced = async () => {
-        vi.mocked(publicGet).mockResolvedValue({ ...build([]), priceNok: 9990 });
+    const renderPriced = async (availability: BuildDetail['availability'] = 'Available') => {
+        vi.mocked(publicGet).mockResolvedValue({ ...build([]), priceNok: 9990, availability });
         render(await BuildPage({ params: Promise.resolve({ locale: 'no', slug: 'gaming-pc' }) }));
     };
 
@@ -77,6 +77,14 @@ describe('build page price', () => {
         await renderPriced();
 
         expect(screen.getByText('inkl. mva')).toBeInTheDocument();
+    });
+
+    it('shows the price alone for a sold build, which was sold before VAT registration', async () => {
+        vi.mocked(getCompanyInfo).mockResolvedValue({ vatRegistered: true } as CompanyInfo);
+        await renderPriced('Sold');
+
+        expect(screen.getByText(/9\s?990/)).toBeInTheDocument();
+        expect(screen.queryByText('inkl. mva')).not.toBeInTheDocument();
     });
 
     it('shows the price alone when the business is not VAT registered', async () => {

@@ -39,6 +39,15 @@ describe('BuildCard', () => {
         expect(screen.queryByText('incl. VAT')).not.toBeInTheDocument();
     });
 
+    it('says the price includes VAT for a reserved build but not for a sold one', () => {
+        const { unmount } = render(<BuildCard build={{ ...base, availability: 'Reserved' }} locale="en" vatIncluded />);
+        expect(screen.getByText('incl. VAT')).toBeInTheDocument();
+        unmount();
+
+        render(<BuildCard build={{ ...base, availability: 'Sold' }} locale="en" vatIncluded />);
+        expect(screen.queryByText('incl. VAT')).not.toBeInTheDocument();
+    });
+
     it('shows the availability in the visitor language', () => {
         render(<BuildCard build={{ ...base, availability: 'Sold' }} locale="no" />);
         expect(screen.getByText('Solgt')).toBeInTheDocument();
