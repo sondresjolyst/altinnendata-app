@@ -290,7 +290,7 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
                         {vatIncluded && (
                             <p data-testid="vat-part" className="text-sm text-gray-500">
                                 {fillTemplate(text.vatPart, {
-                                    rate: formatVatRate(VAT_RATE_BASIS_POINTS),
+                                    rate: formatVatRate(VAT_RATE_BASIS_POINTS, locale),
                                     amount: formatOre(vatOfLinesInOre([(build.priceNok ?? 0) * 100, (selected?.priceNok ?? 0) * 100]), locale),
                                 })}
                             </p>

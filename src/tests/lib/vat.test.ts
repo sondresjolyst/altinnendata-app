@@ -31,8 +31,13 @@ describe('vatOfLinesInOre', () => {
 });
 
 describe('formatVatRate', () => {
-    it('writes the rate in percent with a decimal comma', () => {
-        expect(formatVatRate(2500)).toBe('25 %');
-        expect(formatVatRate(1250)).toBe('12,5 %');
+    it('writes the rate the Norwegian way, with a space and a decimal comma', () => {
+        expect(formatVatRate(2500, 'no')).toBe('25 %');
+        expect(formatVatRate(1250, 'no')).toBe('12,5 %');
+    });
+
+    it('writes the rate the English way, with no space and a decimal point', () => {
+        expect(formatVatRate(2500, 'en')).toBe('25%');
+        expect(formatVatRate(1250, 'en')).toBe('12.5%');
     });
 });

@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/config';
+
 /** The Norwegian standard VAT rate in basis points: 2500 is 25 %. */
 export const VAT_RATE_BASIS_POINTS = 2500;
 
@@ -15,7 +17,8 @@ export function vatOfLinesInOre(linesInOre: readonly number[], basisPoints: numb
     return linesInOre.reduce((sum, line) => sum + vatPartInOre(line, basisPoints), 0);
 }
 
-/** A rate in basis points as an invoice writes it: 2500 is "25 %". */
-export function formatVatRate(basisPoints: number): string {
-    return `${String(basisPoints / 100).replace('.', ',')} %`;
+/** A rate in basis points as the language writes it: 2500 is "25 %" in Norwegian and "25%" in English. */
+export function formatVatRate(basisPoints: number, locale: Locale): string {
+    const percent = String(basisPoints / 100);
+    return locale === 'en' ? `${percent}%` : `${percent.replace('.', ',')} %`;
 }
