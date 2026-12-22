@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import BuildPage from '@/app/[locale]/builds/[slug]/page';
 import { publicGet, publicGetOptional } from '@/lib/publicApi';
+import { getCompanyInfo, type CompanyInfo } from '@/lib/companyInfo';
 import type { BuildComponent, BuildDetail } from '@/services/buildService';
 
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn(), publicGetOptional: vi.fn() }));
+vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: vi.fn() }));
 vi.mock('@/components/shop/BuyButton', () => ({
     default: ({ mode, hasDelivery }: { mode: string | undefined; hasDelivery: boolean }) => <span data-testid="buy-button">{`${String(mode)} ${hasDelivery}`}</span>,
 }));
@@ -61,6 +63,28 @@ beforeEach(() => {
     vi.mocked(publicGet).mockReset();
     vi.mocked(publicGetOptional).mockReset();
     vi.mocked(publicGetOptional).mockResolvedValue(null);
+    vi.mocked(getCompanyInfo).mockReset().mockResolvedValue({ vatRegistered: false } as CompanyInfo);
+});
+
+describe('build page price', () => {
+    const renderPriced = async () => {
+        vi.mocked(publicGet).mockResolvedValue({ ...build([]), priceNok: 9990 });
+        render(await BuildPage({ params: Promise.resolve({ locale: 'no', slug: 'gaming-pc' }) }));
+    };
+
+    it('says the price includes VAT when the business is VAT registered', async () => {
+        vi.mocked(getCompanyInfo).mockResolvedValue({ vatRegistered: true } as CompanyInfo);
+        await renderPriced();
+
+        expect(screen.getByText('inkl. mva')).toBeInTheDocument();
+    });
+
+    it('shows the price alone when the business is not VAT registered', async () => {
+        await renderPriced();
+
+        expect(screen.getByText(/9\s?990/)).toBeInTheDocument();
+        expect(screen.queryByText('inkl. mva')).not.toBeInTheDocument();
+    });
 });
 
 describe('build page spec table', () => {

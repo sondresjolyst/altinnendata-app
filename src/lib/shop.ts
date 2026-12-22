@@ -1,4 +1,5 @@
 import { kroner, parseKroner } from '@sjolystinnovation/app-kit/payments';
+import { formatVatRate } from '@/lib/vat';
 import type { Dictionary } from '@/i18n/dictionaries';
 import { ADMIN_ROLE } from '@/lib/roles';
 import type { BuildDetail } from '@/services/buildService';
@@ -138,6 +139,18 @@ export function invoiceDetails(order: AdminOrder, dict: Dictionary): InvoiceDeta
     const vippsReference = order.vippsReferences?.at(-1)?.reference;
     if (vippsReference) details.push({ key: 'vippsReference', label: labels.vippsReference, value: vippsReference });
 
-    details.push({ key: 'vat', label: dict.admin.shop.vatLabel, value: text.vatNote });
+    if (order.vatRateBasisPoints > 0) {
+        // The amounts above include VAT. The API gives the VAT part of each line, so nothing is rounded here.
+        details.push(
+            { key: 'vatRate', label: labels.vatRate, value: formatVatRate(order.vatRateBasisPoints) },
+            { key: 'line1Net', label: labels.line1Net, value: kroner(order.buildPriceInOre - order.buildVatInOre) },
+            { key: 'line1Vat', label: labels.line1Vat, value: kroner(order.buildVatInOre) },
+            { key: 'line2Net', label: labels.line2Net, value: kroner(order.deliveryPriceInOre - order.deliveryVatInOre) },
+            { key: 'line2Vat', label: labels.line2Vat, value: kroner(order.deliveryVatInOre) },
+            { key: 'vatTotal', label: labels.vatTotal, value: kroner(order.vatInOre) },
+        );
+    } else {
+        details.push({ key: 'vat', label: dict.admin.shop.vatLabel, value: text.vatNote });
+    }
     return details;
 }

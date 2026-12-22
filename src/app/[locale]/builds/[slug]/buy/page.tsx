@@ -3,9 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ContentImage } from '@sjolystinnovation/app-kit/ui';
 import CheckoutForm from '@/components/shop/CheckoutForm';
+import VatIncluded from '@/components/VatIncluded';
 import { BuildDetail } from '@/services/buildService';
 import type { ShopConfig } from '@/services/shopService';
 import { publicGet, publicGetOptional } from '@/lib/publicApi';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import { slugSegment } from '@/lib/slug';
 import { formatPrice } from '@/lib/format';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
@@ -44,7 +46,10 @@ export default async function BuyPage({ params }: { params: Params }) {
     const build = await fetchBuild(slug, locale);
     if (!build) notFound();
 
-    const shop = await publicGetOptional<ShopConfig>(`/shop/config?locale=${locale}`, { revalidate: 0 });
+    const [shop, company] = await Promise.all([
+        publicGetOptional<ShopConfig>(`/shop/config?locale=${locale}`, { revalidate: 0 }),
+        getCompanyInfo(),
+    ]);
     const text = getDictionary(locale).shop;
     const buildHref = localeHref(locale, `/builds/${build.slug}`);
 
@@ -60,7 +65,7 @@ export default async function BuyPage({ params }: { params: Params }) {
                     ← {text.toBuild}
                 </Link>
                 <h1 className="mt-4 text-3xl font-black text-gray-900 break-words">{fillTemplate(text.checkoutTitle, { title: build.title })}</h1>
-                <BuildSummary build={build} locale={locale} />
+                <BuildSummary build={build} vatIncluded={company.vatRegistered} locale={locale} />
                 <div className="mt-8 space-y-3">
                     <button type="button" disabled className="rounded-lg border border-gray-900 bg-gray-900 px-6 py-3 font-semibold text-white opacity-50 cursor-not-allowed">
                         {text.buy}
@@ -94,16 +99,16 @@ export default async function BuyPage({ params }: { params: Params }) {
             </Link>
             <h1 className="mt-4 text-3xl font-black text-gray-900 break-words">{fillTemplate(text.checkoutTitle, { title: build.title })}</h1>
 
-            <BuildSummary build={build} locale={locale} />
+            <BuildSummary build={build} vatIncluded={company.vatRegistered} locale={locale} />
 
             <div className="mt-8">
-                <CheckoutForm build={build} delivery={shop.delivery} mode={shop.buyButton} termsVersion={shop.termsVersion} locale={locale} />
+                <CheckoutForm build={build} delivery={shop.delivery} mode={shop.buyButton} termsVersion={shop.termsVersion} vatIncluded={company.vatRegistered} locale={locale} />
             </div>
         </div>
     );
 }
 
-function BuildSummary({ build, locale }: { build: BuildDetail; locale: Locale }) {
+function BuildSummary({ build, vatIncluded, locale }: { build: BuildDetail; vatIncluded: boolean; locale: Locale }) {
     const dict = getDictionary(locale);
     const parts = mainParts(build.components ?? []);
 
@@ -122,7 +127,7 @@ function BuildSummary({ build, locale }: { build: BuildDetail; locale: Locale })
                 )}
                 <div className="min-w-0">
                     <p className="font-bold text-gray-900 break-words">{build.title}</p>
-                    <p className="text-sm text-gray-600">{dict.shop.price}: {formatPrice(build.priceNok!, locale)}</p>
+                    <p className="text-sm text-gray-600">{dict.shop.price}: {formatPrice(build.priceNok!, locale)}{vatIncluded && <VatIncluded locale={locale} className="ml-1.5 text-xs" />}</p>
                 </div>
             </div>
             {/* Angrerettloven § 16 wants the main characteristics right before the order. */}

@@ -32,10 +32,10 @@ const delivery: PublicDeliveryOption[] = [
     { method: 'Pickup', priceNok: 0, label: 'Henting i Lye', description: null, maxDistanceKm: null },
 ];
 
-const renderForm = (mode: 'AdminsOnly' | 'Everyone' | 'Off' = 'AdminsOnly') =>
+const renderForm = (mode: 'AdminsOnly' | 'Everyone' | 'Off' = 'AdminsOnly', vatIncluded?: boolean) =>
     render(
         <DictionaryProvider locale="no">
-            <CheckoutForm build={build} delivery={delivery} mode={mode} termsVersion="2026-10-19T12:00:00.000000Z" locale="no" />
+            <CheckoutForm build={build} delivery={delivery} mode={mode} termsVersion="2026-10-19T12:00:00.000000Z" vatIncluded={vatIncluded} locale="no" />
         </DictionaryProvider>,
     );
 
@@ -107,6 +107,25 @@ describe('CheckoutForm', () => {
         await user.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
 
         expect(screen.getByText('Du må bekrefte at adressen er innenfor 30 km.')).toBeInTheDocument();
+    });
+
+    it('says the prices include VAT and gives the VAT of the total when the business is VAT registered', async () => {
+        const user = userEvent.setup();
+        renderForm('AdminsOnly', true);
+
+        // The shipping price, the home delivery price and the total. Free pickup has none.
+        expect(screen.getAllByText('inkl. mva')).toHaveLength(3);
+        expect(screen.getByTestId('vat-part')).toHaveTextContent(/^Herav MVA 25 %: 2\s?058\s?kr$/);
+
+        await user.click(screen.getByRole('radio', { name: /Henting i Lye/ }));
+        expect(screen.getByTestId('vat-part')).toHaveTextContent(/^Herav MVA 25 %: 1\s?998\s?kr$/);
+    });
+
+    it('shows no VAT note and no VAT amount when the business is not VAT registered', () => {
+        renderForm();
+
+        expect(screen.queryByText('inkl. mva')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('vat-part')).not.toBeInTheDocument();
     });
 
     it('adds the delivery price to the total', async () => {

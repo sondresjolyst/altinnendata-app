@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { publicGet } from '@/lib/publicApi';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
 import { BuildSummary } from '@/services/buildService';
 import { getDictionary } from '@/i18n/dictionaries';
@@ -19,7 +20,10 @@ export default async function FeaturedBuilds({
     availability?: FeedAvailability;
 }) {
     const filter = availability === 'all' ? '' : `&availability=${availability}`;
-    const builds = await publicGet<BuildSummary[]>(`/builds?locale=${locale}${filter}`, { tags: [REVALIDATE_TARGETS.builds] });
+    const [builds, company] = await Promise.all([
+        publicGet<BuildSummary[]>(`/builds?locale=${locale}${filter}`, { tags: [REVALIDATE_TARGETS.builds] }),
+        getCompanyInfo(),
+    ]);
     const dict = getDictionary(locale);
 
     if (!builds || builds.length === 0) return null;
@@ -33,7 +37,7 @@ export default async function FeaturedBuilds({
                 </Link>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {builds.slice(0, limit).map(build => <BuildCard key={build.id} build={build} locale={locale} />)}
+                {builds.slice(0, limit).map(build => <BuildCard key={build.id} build={build} locale={locale} vatIncluded={company.vatRegistered} />)}
             </div>
         </section>
     );

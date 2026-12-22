@@ -20,6 +20,7 @@ vi.mock('next-auth/react', async () => (await import('@sjolystinnovation/app-kit
 vi.mock('next/navigation', async () => (await import('@sjolystinnovation/app-kit/testing')).nextNavigationMock());
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn() }));
+vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: async () => ({ vatRegistered: false }) }));
 const shop = vi.hoisted(() => ({ payWithLink: vi.fn() }));
 vi.mock('@/services/shopService', () => ({ default: shop }));
 

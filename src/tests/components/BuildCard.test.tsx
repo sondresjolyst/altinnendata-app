@@ -30,6 +30,15 @@ describe('BuildCard', () => {
         expect(screen.getByRole('link')).toHaveAttribute('href', '/en/builds/gaming-pc-4070');
     });
 
+    it('says the price includes VAT only when told the business is VAT registered', () => {
+        const { unmount } = render(<BuildCard build={base} locale="en" vatIncluded />);
+        expect(screen.getByText('incl. VAT')).toBeInTheDocument();
+        unmount();
+
+        render(<BuildCard build={base} locale="en" />);
+        expect(screen.queryByText('incl. VAT')).not.toBeInTheDocument();
+    });
+
     it('shows the availability in the visitor language', () => {
         render(<BuildCard build={{ ...base, availability: 'Sold' }} locale="no" />);
         expect(screen.getByText('Solgt')).toBeInTheDocument();

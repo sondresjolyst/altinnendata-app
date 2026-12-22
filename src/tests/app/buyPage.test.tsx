@@ -2,12 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import BuyPage, { dynamic, generateMetadata } from '@/app/[locale]/builds/[slug]/buy/page';
 import { publicGet, publicGetOptional } from '@/lib/publicApi';
+import { getCompanyInfo, type CompanyInfo } from '@/lib/companyInfo';
 import type { BuildDetail } from '@/services/buildService';
 import type { ShopConfig } from '@/services/shopService';
 
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn(), publicGetOptional: vi.fn() }));
+vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: vi.fn() }));
 vi.mock('@/components/shop/CheckoutForm', () => ({
-    default: ({ mode, termsVersion }: { mode: string, termsVersion: string }) => <div data-testid="checkout-form" data-terms-version={termsVersion}>{mode}</div>,
+    default: ({ mode, termsVersion, vatIncluded }: { mode: string, termsVersion: string, vatIncluded: boolean }) =>
+        <div data-testid="checkout-form" data-terms-version={termsVersion} data-vat-included={String(vatIncluded)}>{mode}</div>,
 }));
 
 const build = (overrides: Partial<BuildDetail> = {}) =>
@@ -23,9 +26,22 @@ const params = Promise.resolve({ locale: 'no', slug: 'gaming-pc' });
 beforeEach(() => {
     vi.mocked(publicGet).mockReset();
     vi.mocked(publicGetOptional).mockReset();
+    vi.mocked(getCompanyInfo).mockReset().mockResolvedValue({ vatRegistered: false } as CompanyInfo);
 });
 
 describe('buy page', () => {
+    it('tells the checkout form whether the total includes VAT', async () => {
+        vi.mocked(publicGet).mockResolvedValue(build());
+        vi.mocked(publicGetOptional).mockResolvedValue(config);
+        const { unmount } = render(await BuyPage({ params }));
+        expect(screen.getByTestId('checkout-form')).toHaveAttribute('data-vat-included', 'false');
+        unmount();
+
+        vi.mocked(getCompanyInfo).mockResolvedValue({ vatRegistered: true } as CompanyInfo);
+        render(await BuyPage({ params }));
+        expect(screen.getByTestId('checkout-form')).toHaveAttribute('data-vat-included', 'true');
+    });
+
     it('is rendered per request, reads the build and shop config uncached and stays out of search results', async () => {
         vi.mocked(publicGet).mockResolvedValue(build());
         vi.mocked(publicGetOptional).mockResolvedValue(config);

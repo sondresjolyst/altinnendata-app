@@ -10,7 +10,9 @@ import ShopService, { type BuyButtonMode, type DeliveryMethod, type PublicDelive
 import type { BuildDetail } from '@/services/buildService';
 import { localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
-import { formatPrice } from '@/lib/format';
+import { formatOre, formatPrice } from '@/lib/format';
+import { formatVatRate, VAT_RATE_BASIS_POINTS, vatOfLinesInOre } from '@/lib/vat';
+import VatIncluded from '@/components/VatIncluded';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import { canBuy } from '@/lib/shop';
 import { identifyTikTok } from '@sjolystinnovation/app-kit/consent';
@@ -26,6 +28,8 @@ interface CheckoutFormProps {
     mode: BuyButtonMode | undefined;
     /** The terms version from the shop config, sent back so the API can tell when the terms changed. */
     termsVersion: string;
+    /** Whether the business is VAT registered, so the total says it includes VAT. */
+    vatIncluded?: boolean;
     locale: Locale;
 }
 
@@ -55,7 +59,7 @@ const EMPTY: FormState = {
 
 const CHECKBOX = 'mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300';
 
-export default function CheckoutForm({ build, delivery, mode, termsVersion: loadedTermsVersion, locale }: CheckoutFormProps) {
+export default function CheckoutForm({ build, delivery, mode, termsVersion: loadedTermsVersion, vatIncluded = false, locale }: CheckoutFormProps) {
     const dict = getDictionary(locale);
     const text = dict.shop;
     const { data: session, status } = useSession();
@@ -207,6 +211,7 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
                             </span>
                             <span className="text-sm font-semibold text-gray-900">
                                 {option.priceNok > 0 ? formatPrice(option.priceNok, locale) : text.free}
+                                {vatIncluded && option.priceNok > 0 && <VatIncluded locale={locale} className="block text-right text-xs" />}
                             </span>
                         </label>
                     ))}
@@ -276,9 +281,21 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
                 {failure && <Alert variant="error">{failure}</Alert>}
 
                 <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-200 pt-4">
-                    <p className="text-lg font-extrabold text-gray-900">
-                        {text.total}: <span data-testid="total">{formatPrice(total, locale)}</span>
-                    </p>
+                    <div>
+                        <p className="text-lg font-extrabold text-gray-900">
+                            {text.total}: <span data-testid="total">{formatPrice(total, locale)}</span>
+                            {vatIncluded && <VatIncluded locale={locale} />}
+                        </p>
+                        {/* For display only: the API works out the VAT of the order the same way. */}
+                        {vatIncluded && (
+                            <p data-testid="vat-part" className="text-sm text-gray-500">
+                                {fillTemplate(text.vatPart, {
+                                    rate: formatVatRate(VAT_RATE_BASIS_POINTS),
+                                    amount: formatOre(vatOfLinesInOre([(build.priceNok ?? 0) * 100, (selected?.priceNok ?? 0) * 100]), locale),
+                                })}
+                            </p>
+                        )}
+                    </div>
                     {/* The artwork keeps its words while the payment starts, so the status says it instead. */}
                     <button type="submit" disabled={submitting} aria-busy={submitting} className={`${VIPPS_BUTTON} ${submitting ? VIPPS_DISABLED : ''}`}>
                         <VippsButtonArt verb="pay" locale={locale} alt={text.pay} />

@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import BuildGallery from '@/components/BuildGallery';
+import VatIncluded from '@/components/VatIncluded';
 import { Markdown } from '@sjolystinnovation/app-kit/markdown';
 import { BuildDetail, coverImageSrc } from '@/services/buildService';
 import BuyButton from '@/components/shop/BuyButton';
 import ViewContentPixel from '@/components/shop/ViewContentPixel';
 import type { ShopConfig } from '@/services/shopService';
 import { publicGet, publicGetOptional } from '@/lib/publicApi';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import { slugSegment } from '@/lib/slug';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
 import { formatDate, formatPrice } from '@/lib/format';
@@ -51,7 +53,10 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
     if (!build) notFound();
 
     // A failed fetch means no buy button, never a failed page.
-    const shop = await publicGetOptional<ShopConfig>(`/shop/config?locale=${locale}`, { tags: [REVALIDATE_TARGETS.shop] });
+    const [shop, company] = await Promise.all([
+        publicGetOptional<ShopConfig>(`/shop/config?locale=${locale}`, { tags: [REVALIDATE_TARGETS.shop] }),
+        getCompanyInfo(),
+    ]);
 
     // Links only to an answer that is published in this language. A failed fetch means no link.
     const explainNestenNy = NESTEN_NY.test(build.title) && await faqHasAnchor(locale, NESTEN_NY_ANCHOR);
@@ -104,7 +109,10 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                     {build.summary && <p className="mt-3 text-gray-600">{build.summary}</p>}
 
                     {build.priceNok != null && (
-                        <p className="mt-6 text-3xl font-extrabold text-gray-900">{formatPrice(build.priceNok, locale)}</p>
+                        <p className="mt-6 text-3xl font-extrabold text-gray-900">
+                            {formatPrice(build.priceNok, locale)}
+                            {company.vatRegistered && <VatIncluded locale={locale} />}
+                        </p>
                     )}
 
                     {/* The class name carries its own wording, so it stands on its own rather than behind a label. */}

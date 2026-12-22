@@ -27,6 +27,10 @@ const order: AdminOrder = {
     buildSlug: 'spillmaskin',
     buildPriceInOre: 999000,
     totalInOre: 1299000,
+    vatRateBasisPoints: 0,
+    buildVatInOre: 0,
+    deliveryVatInOre: 0,
+    vatInOre: 0,
     capturedInOre: 1299000,
     refundedInOre: 0,
     isTest: false,
@@ -131,6 +135,44 @@ describe('invoiceDetails', () => {
     it('says the seller is not VAT registered in both languages', () => {
         expect(invoiceDetails(order, no).find(d => d.key === 'vat')?.value).toBe('Ikke registrert i Merverdiavgiftsregisteret.');
         expect(invoiceDetails(order, en).find(d => d.key === 'vat')?.value).toBe('Not registered in the VAT Register.');
+    });
+
+    describe('for an order with 25 % VAT', () => {
+        // 9990 kr and 300 kr with VAT included: the VAT part is a fifth of each.
+        const vatOrder: AdminOrder = { ...order, vatRateBasisPoints: 2500, buildVatInOre: 199800, deliveryVatInOre: 6000, vatInOre: 205800 };
+
+        it('gives the rate, each line without VAT, the VAT of each line and the total VAT in place of the note', () => {
+            const details = invoiceDetails(vatOrder, no);
+            expect(details.map(d => d.key)).toEqual(['name', 'email', 'phone', 'address', 'line1', 'line1Amount', 'line2', 'line2Amount', 'total', 'orderDate', 'reservedDate', 'capturedDate', 'deliveryPlace', 'reference', 'vatRate', 'line1Net', 'line1Vat', 'line2Net', 'line2Vat', 'vatTotal']);
+            const value = (key: string) => details.find(d => d.key === key)?.value;
+            expect(value('line1Amount')).toBe('9990,00');
+            expect(value('total')).toBe('12990,00');
+            expect(value('vatRate')).toBe('25 %');
+            expect(value('line1Net')).toBe('7992,00');
+            expect(value('line1Vat')).toBe('1998,00');
+            expect(value('line2Net')).toBe('240,00');
+            expect(value('line2Vat')).toBe('60,00');
+            expect(value('vatTotal')).toBe('2058,00');
+        });
+
+        it('takes the VAT amounts from the API rather than working them out', () => {
+            const details = invoiceDetails({ ...vatOrder, buildVatInOre: 199801, vatInOre: 205801 }, no);
+            expect(details.find(d => d.key === 'line1Vat')?.value).toBe('1998,01');
+            expect(details.find(d => d.key === 'line1Net')?.value).toBe('7991,99');
+            expect(details.find(d => d.key === 'vatTotal')?.value).toBe('2058,01');
+        });
+
+        it('labels the rows in both languages', () => {
+            expect(invoiceDetails(vatOrder, no).slice(-6).map(d => d.label)).toEqual(['Mva-sats', 'Linje 1, beløp eks. mva', 'Linje 1, mva', 'Linje 2, beløp eks. mva', 'Linje 2, mva', 'Sum mva']);
+            expect(invoiceDetails(vatOrder, en).slice(-6).map(d => d.label)).toEqual(['VAT rate', 'Line 1, amount excl. VAT', 'Line 1, VAT', 'Line 2, amount excl. VAT', 'Line 2, VAT', 'Total VAT']);
+        });
+
+        it('gives zero VAT on free pickup', () => {
+            const details = invoiceDetails({ ...vatOrder, ...pickupOrder, vatRateBasisPoints: 2500, buildVatInOre: 199800, deliveryVatInOre: 0, vatInOre: 199800 }, no);
+            expect(details.find(d => d.key === 'line2Net')?.value).toBe('0,00');
+            expect(details.find(d => d.key === 'line2Vat')?.value).toBe('0,00');
+            expect(details.find(d => d.key === 'vatTotal')?.value).toBe('1998,00');
+        });
     });
 
     it('shows the order number, and the latest Vipps reference as its own row when the API gives one', () => {

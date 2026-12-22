@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import BuildCard from '@/components/BuildCard';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import BuildListAnalytics from '@/components/BuildListAnalytics';
 import { Availability, BuildSummary } from '@/services/buildService';
 import { publicGet } from '@/lib/publicApi';
@@ -36,7 +37,10 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
     if (!isLocale(locale)) notFound();
 
     const dict = getDictionary(locale as Locale);
-    const builds = await publicGet<BuildSummary[]>(`/builds?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] }) ?? [];
+    const [builds, company] = await Promise.all([
+        publicGet<BuildSummary[]>(`/builds?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] }).then(list => list ?? []),
+        getCompanyInfo(),
+    ]);
 
     const pageUrl = absoluteLocaleUrl(locale, '/builds');
     // The builds in the order the groups show them, for Google Analytics' list events.
@@ -67,7 +71,7 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
                         <section key={group.key} className="mt-12">
                             <h2 className="text-2xl font-bold text-gray-900">{dict.builds.groups[group.dictKey]}</h2>
                             <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {inGroup.map(build => <BuildCard key={build.id} build={build} locale={locale} />)}
+                                {inGroup.map(build => <BuildCard key={build.id} build={build} locale={locale} vatIncluded={company.vatRegistered} />)}
                             </div>
                         </section>
                     );
