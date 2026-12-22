@@ -50,6 +50,7 @@ describe('buy page', () => {
         await BuyPage({ params });
         expect(publicGet).toHaveBeenCalledWith('/builds/gaming-pc?locale=no', { revalidate: 0 });
         expect(publicGetOptional).toHaveBeenCalledWith('/shop/config?locale=no', { revalidate: 0 });
+        expect(getCompanyInfo).toHaveBeenCalledWith({ live: true });
         expect((await generateMetadata({ params })).robots).toEqual({ index: false });
     });
 

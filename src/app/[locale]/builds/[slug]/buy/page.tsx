@@ -48,7 +48,7 @@ export default async function BuyPage({ params }: { params: Params }) {
 
     const [shop, company] = await Promise.all([
         publicGetOptional<ShopConfig>(`/shop/config?locale=${locale}`, { revalidate: 0 }),
-        getCompanyInfo(),
+        getCompanyInfo({ live: true }),
     ]);
     const text = getDictionary(locale).shop;
     const buildHref = localeHref(locale, `/builds/${build.slug}`);
