@@ -1,5 +1,6 @@
 import axiosInstance from './axiosInstance';
 import { request } from '@sjolystinnovation/app-kit/api';
+import { REVALIDATE_TARGETS, revalidateTarget } from '@/lib/cacheTags';
 import type { Locale } from '@/i18n/config';
 
 export interface BuildClassTranslation {
@@ -31,11 +32,17 @@ const BuildClassService = {
     create: (input: BuildClassInput) =>
         request(() => axiosInstance.post<BuildClass>('/build-classes', input), 'Failed to create class'),
 
-    update: (id: number, input: BuildClassInput) =>
-        request(() => axiosInstance.put<BuildClass>(`/build-classes/${id}`, input), 'Failed to update class'),
+    // An edit or a delete changes the build pages that show the entry. A new entry is on no build yet.
+    update: async (id: number, input: BuildClassInput) => {
+        const saved = await request(() => axiosInstance.put<BuildClass>(`/build-classes/${id}`, input), 'Failed to update class');
+        await revalidateTarget(REVALIDATE_TARGETS.builds);
+        return saved;
+    },
 
-    remove: (id: number) =>
-        request(() => axiosInstance.delete(`/build-classes/${id}`), 'Failed to delete class'),
+    remove: async (id: number) => {
+        await request(() => axiosInstance.delete(`/build-classes/${id}`), 'Failed to delete class');
+        await revalidateTarget(REVALIDATE_TARGETS.builds);
+    },
 };
 
 export default BuildClassService;

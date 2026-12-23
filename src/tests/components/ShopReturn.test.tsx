@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import ShopReturn from '@/components/shop/ShopReturn';
 import ShopService, { type OrderStatusInfo } from '@/services/shopService';
+import { checkBuildPages } from '@/lib/buildPagesCheck';
 
 const search = vi.hoisted(() => ({ token: 'abc123' as string | null }));
 
@@ -9,6 +10,7 @@ vi.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(search.token ? { token: search.token } : {}),
 }));
 vi.mock('@/services/shopService', () => ({ default: { orderStatus: vi.fn() } }));
+vi.mock('@/lib/buildPagesCheck', () => ({ checkBuildPages: vi.fn() }));
 
 const orderStatus = vi.mocked(ShopService.orderStatus);
 
@@ -28,6 +30,7 @@ describe('ShopReturn', () => {
         vi.useFakeTimers();
         search.token = 'abc123';
         orderStatus.mockReset();
+        vi.mocked(checkBuildPages).mockReset();
     });
     afterEach(() => vi.useRealTimers());
 
@@ -151,5 +154,51 @@ describe('ShopReturn', () => {
 
         expect(screen.getByRole('heading', { name: 'The payment is reserved' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'To the computers' })).toHaveAttribute('href', '/en/builds');
+    });
+
+    describe('the build pages check', () => {
+        it.each(['Reserved', 'Paid', 'Failed'] as const)('checks the build once for a %s order, however often the page renders', async status => {
+            orderStatus.mockResolvedValue(info({ status, buildSlug: 'gaming-pc' }));
+            render(<ShopReturn locale="no" />);
+            await settle();
+            await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+
+            expect(checkBuildPages).toHaveBeenCalledTimes(1);
+            expect(checkBuildPages).toHaveBeenCalledWith('gaming-pc');
+        });
+
+        it('sends no check while the order is pending and one once Vipps gives the final status', async () => {
+            orderStatus.mockResolvedValueOnce(info({ status: 'Pending', buildSlug: 'gaming-pc' })).mockResolvedValueOnce(info({ status: 'Pending', buildSlug: 'gaming-pc' })).mockResolvedValue(info({ status: 'Paid', buildSlug: 'gaming-pc' }));
+            render(<ShopReturn locale="no" />);
+            await settle();
+            expect(screen.getByRole('heading', { name: 'Venter på Vipps' })).toBeInTheDocument();
+            expect(checkBuildPages).not.toHaveBeenCalled();
+
+            await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+            expect(screen.getByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
+            expect(checkBuildPages).toHaveBeenCalledTimes(1);
+            expect(checkBuildPages).toHaveBeenCalledWith('gaming-pc');
+        });
+
+        it('sends no check for an order that stays pending', async () => {
+            orderStatus.mockResolvedValue(info({ status: 'Pending', buildSlug: 'gaming-pc' }));
+            render(<ShopReturn locale="no" />);
+            await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+
+            expect(checkBuildPages).not.toHaveBeenCalled();
+        });
+
+        it('checks nothing for an unknown order or an order without a build slug', async () => {
+            orderStatus.mockResolvedValueOnce(null);
+            const { unmount } = render(<ShopReturn locale="no" />);
+            await settle();
+            unmount();
+
+            orderStatus.mockResolvedValue(info());
+            render(<ShopReturn locale="no" />);
+            await settle();
+
+            expect(checkBuildPages).not.toHaveBeenCalled();
+        });
     });
 });

@@ -5,16 +5,17 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import BuildGallery from '@/components/BuildGallery';
 import VatIncluded from '@/components/VatIncluded';
 import { Markdown } from '@sjolystinnovation/app-kit/markdown';
-import { BuildDetail, coverImageSrc } from '@/services/buildService';
+import { coverImageSrc } from '@/services/buildService';
 import BuyButton from '@/components/shop/BuyButton';
 import ViewContentPixel from '@/components/shop/ViewContentPixel';
+import BuildPagesCheck from '@/components/BuildPagesCheck';
 import type { ShopConfig } from '@/services/shopService';
-import { publicGet, publicGetOptional } from '@/lib/publicApi';
+import { publicGetOptional } from '@/lib/publicApi';
+import { fetchPublicBuild } from '@/lib/publicBuild';
 import { getCompanyInfo } from '@/lib/companyInfo';
-import { slugSegment } from '@/lib/slug';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
 import { formatDate, formatPrice } from '@/lib/format';
-import { isLocale, localeHref, type Locale } from '@/i18n/config';
+import { isLocale, localeHref } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { pageMetadata, breadcrumbNode, absoluteLocaleUrl, localePath } from '@/lib/seo/site';
 import { JsonLd } from '@sjolystinnovation/app-kit/seo';
@@ -23,17 +24,17 @@ import { faqHasAnchor, NESTEN_NY_ANCHOR } from '@/services/faqService';
 
 export const revalidate = 60;
 
+// The page renders dynamically, so what it shows is the data cache entry of its build read. The stale check in
+// /api/shop/held compares that entry with the live build, which holds only while the page is not prerendered.
+
 /** Most build titles say "Nesten Ny", which the FAQ explains. */
 const NESTEN_NY = /nesten[\s-]*ny/i;
-
-const fetchBuild = (slug: string, locale: Locale) =>
-    publicGet<BuildDetail>(`/builds/${slugSegment(slug)}?locale=${locale}`, { tags: [REVALIDATE_TARGETS.builds] });
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
     const { locale, slug } = await params;
     if (!isLocale(locale)) return {};
 
-    const build = await fetchBuild(slug, locale);
+    const build = await fetchPublicBuild(slug, locale);
     if (!build) return {};
 
     return pageMetadata({
@@ -49,7 +50,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
     const { locale, slug } = await params;
     if (!isLocale(locale)) notFound();
 
-    const build = await fetchBuild(slug, locale);
+    const build = await fetchPublicBuild(slug, locale);
     if (!build) notFound();
 
     // A failed fetch means no buy button, never a failed page.
@@ -83,6 +84,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                 ], pageUrl),
             ]} />
             <ViewContentPixel slug={build.slug} priceNok={build.priceNok} title={build.title} />
+            <BuildPagesCheck slug={build.slug} />
             <Link href={localeHref(locale, '/builds')} className="text-sm font-semibold text-gray-500 hover:text-gray-900">
                 ← {dict.builds.title}
             </Link>

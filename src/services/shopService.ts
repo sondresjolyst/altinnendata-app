@@ -2,6 +2,7 @@ import { request } from '@sjolystinnovation/app-kit/api';
 import axiosInstance from './axiosInstance';
 import publicClient from './publicClient';
 import { REVALIDATE_TARGETS, revalidateTarget } from '@/lib/cacheTags';
+import { checkBuildPages } from '@/lib/buildPagesCheck';
 import type { CheckoutMarketing } from '@/lib/checkoutMarketing';
 
 export type BuyButtonMode = 'Off' | 'AdminsOnly' | 'Everyone';
@@ -273,14 +274,8 @@ const ShopService = {
     /** Sends the admin's token when signed in and none otherwise. */
     checkout: async (req: CheckoutRequest) => {
         const started = await request(() => axiosInstance.post<CheckoutResponse>('/shop/checkout', req), 'Failed to start the payment');
-        // The build is held now. The open route purges its pages when the live build is no longer Available.
-        // It is not awaited, so the redirect to Vipps never waits for it, and keepalive lets it finish after the page leaves.
-        void fetch('/api/shop/held', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ slug: req.buildSlug }),
-            keepalive: true,
-        }).catch(() => undefined);
+        // The build is held now, so the cached build pages still show it on sale. The redirect to Vipps never waits for the check.
+        checkBuildPages(req.buildSlug);
         return started;
     },
 

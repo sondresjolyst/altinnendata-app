@@ -4,9 +4,12 @@ import BuildPage from '@/app/[locale]/builds/[slug]/page';
 import { publicGet, publicGetOptional } from '@/lib/publicApi';
 import { getCompanyInfo, type CompanyInfo } from '@/lib/companyInfo';
 import type { BuildComponent, BuildDetail } from '@/services/buildService';
+import { BUILD_PAGE_READ } from '@/lib/publicBuild';
+import { checkBuildPages } from '@/lib/buildPagesCheck';
 
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn(), publicGetOptional: vi.fn() }));
 vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: vi.fn() }));
+vi.mock('@/lib/buildPagesCheck', () => ({ checkBuildPages: vi.fn() }));
 vi.mock('@/components/shop/BuyButton', () => ({
     default: ({ mode, hasDelivery }: { mode: string | undefined; hasDelivery: boolean }) => <span data-testid="buy-button">{`${String(mode)} ${hasDelivery}`}</span>,
 }));
@@ -208,5 +211,22 @@ describe('build page FAQ link', () => {
         await renderTitled('Nesten Ny Gaming PC');
 
         expect(screen.queryByRole('link', { name: /Nesten Ny/ })).not.toBeInTheDocument();
+    });
+});
+
+describe('build page cache', () => {
+    it('reads the build with the options the stale check compares against', async () => {
+        await renderPage([component(1, {})]);
+
+        expect(publicGet).toHaveBeenCalledWith('/builds/gaming-pc?locale=no', BUILD_PAGE_READ);
+        expect(BUILD_PAGE_READ).toEqual({ tags: ['builds'] });
+    });
+
+    it('asks for the stale check for its build once', async () => {
+        vi.mocked(checkBuildPages).mockReset();
+        await renderPage([component(1, {})]);
+
+        expect(checkBuildPages).toHaveBeenCalledTimes(1);
+        expect(checkBuildPages).toHaveBeenCalledWith('gaming-pc');
     });
 });
