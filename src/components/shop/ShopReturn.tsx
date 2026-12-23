@@ -77,15 +77,13 @@ export default function ShopReturn({ locale }: { locale: Locale }) {
         setPolled(token);
         refresh();
     }, [token, polled, refresh]);
-    // The cached build pages may still show the build as it was before the payment. The order's build is checked once
-    // when its first answer comes, and once more when Vipps has answered, if the first answer was still pending.
+    // Once Vipps has given the final status, the cached build pages may still show the build as held. The order's build
+    // is checked once per token then. Checkout already covered the hold, so a pending answer sends nothing.
     const checkedBuild = useRef<string | null>(null);
     useEffect(() => {
         const slug = answer?.order?.buildSlug;
-        if (!answer || !slug) return;
-        const key = `${answer.token}:${answer.order?.status === 'Pending' ? 'pending' : 'final'}`;
-        if (checkedBuild.current === key) return;
-        checkedBuild.current = key;
+        if (!answer || !slug || answer.order?.status === 'Pending' || checkedBuild.current === answer.token) return;
+        checkedBuild.current = answer.token;
         checkBuildPages(slug);
     }, [answer]);
     const { marketing } = useConsent(CONSENT_OPTIONS);

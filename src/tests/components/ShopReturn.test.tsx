@@ -167,15 +167,25 @@ describe('ShopReturn', () => {
             expect(checkBuildPages).toHaveBeenCalledWith('gaming-pc');
         });
 
-        it('checks the build when the order opens pending and again once Vipps has answered', async () => {
+        it('sends no check while the order is pending and one once Vipps gives the final status', async () => {
             orderStatus.mockResolvedValueOnce(info({ status: 'Pending', buildSlug: 'gaming-pc' })).mockResolvedValueOnce(info({ status: 'Pending', buildSlug: 'gaming-pc' })).mockResolvedValue(info({ status: 'Paid', buildSlug: 'gaming-pc' }));
             render(<ShopReturn locale="no" />);
             await settle();
-            expect(checkBuildPages).toHaveBeenCalledTimes(1);
+            expect(screen.getByRole('heading', { name: 'Venter på Vipps' })).toBeInTheDocument();
+            expect(checkBuildPages).not.toHaveBeenCalled();
 
             await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
             expect(screen.getByRole('heading', { name: 'Betalingen er gjennomført' })).toBeInTheDocument();
-            expect(checkBuildPages).toHaveBeenCalledTimes(2);
+            expect(checkBuildPages).toHaveBeenCalledTimes(1);
+            expect(checkBuildPages).toHaveBeenCalledWith('gaming-pc');
+        });
+
+        it('sends no check for an order that stays pending', async () => {
+            orderStatus.mockResolvedValue(info({ status: 'Pending', buildSlug: 'gaming-pc' }));
+            render(<ShopReturn locale="no" />);
+            await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+
+            expect(checkBuildPages).not.toHaveBeenCalled();
         });
 
         it('checks nothing for an unknown order or an order without a build slug', async () => {

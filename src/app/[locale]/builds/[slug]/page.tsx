@@ -24,6 +24,9 @@ import { faqHasAnchor, NESTEN_NY_ANCHOR } from '@/services/faqService';
 
 export const revalidate = 60;
 
+// The page renders dynamically, so what it shows is the data cache entry of its build read. The stale check in
+// /api/shop/held compares that entry with the live build, which holds only while the page is not prerendered.
+
 /** Most build titles say "Nesten Ny", which the FAQ explains. */
 const NESTEN_NY = /nesten[\s-]*ny/i;
 

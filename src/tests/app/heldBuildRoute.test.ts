@@ -12,6 +12,9 @@ vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn(), publicGetOptional: vi.fn
 const call = (body: unknown, type = 'application/json') =>
     POST(new NextRequest('http://localhost/api/shop/held', { method: 'POST', headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) }));
 
+/** Moves the clock past the gap the route keeps between two checks. */
+const pastGap = () => vi.setSystemTime(Date.now() + 1_001);
+
 // One check reads the build live once, and once as each locale's page has it cached.
 const READS = 1 + LOCALES.length;
 const isLive = (options: unknown) => (options as { revalidate?: number } | undefined)?.revalidate === 0;
@@ -38,7 +41,9 @@ describe('the held build route', () => {
         vi.mocked(revalidateTag).mockReset();
         vi.mocked(publicGetOptional).mockReset();
         resetHeldThrottle();
+        vi.useFakeTimers({ toFake: ['Date'] });
     });
+    afterEach(() => vi.useRealTimers());
 
     it("reads the build live and as each locale's page has it cached, and purges without a session when they differ", async () => {
         answer({ 'gaming-pc': stale });
@@ -84,7 +89,7 @@ describe('the held build route', () => {
     });
 
     it.each<[string, Reads]>([
-        ['the build is missing', { cached: null, live: null }],
+        ['the API answers 404 for the build', { cached: null, live: null }],
         ['the live build is missing', { cached: 'Available', live: null }],
         ['the cached build is missing', { cached: null, live: 'Sold' }],
     ])('purges nothing when %s', async (_, reads) => {
@@ -104,7 +109,31 @@ describe('the held build route', () => {
         expect(revalidatePath).not.toHaveBeenCalled();
 
         answer({ 'kontor-pc': stale });
+        pastGap();
         expect(await (await call({ slug: 'kontor-pc' })).json()).toEqual({ revalidated: true });
+    });
+
+    it('leaves no window for a build whose read failed, so a retry after the gap reads again', async () => {
+        vi.mocked(publicGetOptional).mockRejectedValue(new Error('down'));
+        expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: false });
+
+        answer({ 'gaming-pc': stale });
+        pastGap();
+        expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: true });
+        expect(publicGetOptional).toHaveBeenCalledTimes(2 * READS);
+    });
+
+    it('reads nothing for a second check inside one second, whatever the slug', async () => {
+        answer({ 'gaming-pc': fresh, 'kontor-pc': stale });
+        await call({ slug: 'gaming-pc' });
+
+        vi.setSystemTime(Date.now() + 999);
+        expect(await (await call({ slug: 'kontor-pc' })).json()).toEqual({ revalidated: false });
+        expect(publicGetOptional).toHaveBeenCalledTimes(READS);
+
+        vi.setSystemTime(Date.now() + 2);
+        expect(await (await call({ slug: 'kontor-pc' })).json()).toEqual({ revalidated: true });
+        expect(publicGetOptional).toHaveBeenCalledTimes(2 * READS);
     });
 
     it('purges nothing when the API answers without a status', async () => {
@@ -120,6 +149,7 @@ describe('the held build route', () => {
             answer({ 'gaming-pc': stale, 'kontor-pc': stale });
 
             await call({ slug: 'gaming-pc' });
+            vi.advanceTimersByTime(1_001);
             const second = await call({ slug: 'kontor-pc' });
             expect(await second.json()).toEqual({ revalidated: false });
             expect(second.status).toBe(200);
@@ -148,6 +178,7 @@ describe('the held build route', () => {
         await call({ slug: 'kontor-pc' });
         expect(revalidateTag).not.toHaveBeenCalled();
 
+        pastGap();
         expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: true });
     });
 
@@ -158,6 +189,8 @@ describe('the held build route', () => {
         vi.mocked(publicGetOptional).mockReturnValueOnce(slow);
 
         const first = call({ slug: 'kontor-pc' });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        pastGap();
         const second = call({ slug: 'gaming-pc' });
         await new Promise(resolve => setTimeout(resolve, 10));
         expect(publicGetOptional).toHaveBeenCalledTimes(READS);
@@ -175,11 +208,16 @@ describe('the held build route', () => {
             running += 1;
             most = Math.max(most, running);
             await new Promise(resolve => setTimeout(resolve, 10));
+            // Each check takes longer than the gap, so the waiters behind it get their turn.
+            vi.setSystemTime(Date.now() + 400);
             running -= 1;
             return { availability: 'Available' };
         });
 
-        await Promise.all(['a', 'b', 'c', 'd'].map(slug => call({ slug })));
+        const first = call({ slug: 'a' });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        pastGap();
+        await Promise.all([first, ...['b', 'c', 'd'].map(slug => call({ slug }))]);
 
         expect(most).toBe(READS);
         expect(publicGetOptional).toHaveBeenCalledTimes(4 * READS);
@@ -187,11 +225,17 @@ describe('the held build route', () => {
     });
 
     it('releases the queue when a read fails', async () => {
+        let fail: () => void = () => {};
+        const failing = new Promise<never>((_, reject) => { fail = () => reject(new Error('down')); });
         answer({ 'gaming-pc': stale });
-        vi.mocked(publicGetOptional).mockRejectedValueOnce(new Error('down'));
+        vi.mocked(publicGetOptional).mockReturnValueOnce(failing);
 
         const first = call({ slug: 'kontor-pc' });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        pastGap();
         const second = call({ slug: 'gaming-pc' });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        fail();
 
         expect(await (await first).json()).toEqual({ revalidated: false });
         expect(await (await second).json()).toEqual({ revalidated: true });
@@ -216,6 +260,7 @@ describe('the held build route', () => {
             await call({ slug: 'gaming-pc' });
             vi.mocked(publicGetOptional).mockClear();
 
+            await vi.advanceTimersByTimeAsync(1_001);
             await call({ slug: 'kontor-pc' });
             expect(publicGetOptional).toHaveBeenCalledTimes(READS);
         });
@@ -230,7 +275,7 @@ describe('the held build route', () => {
             expect(publicGetOptional).toHaveBeenCalledTimes(READS);
         });
 
-        it('costs one set of reads for a burst of views of one build, counted from when the check starts', async () => {
+        it('costs one set of reads for a burst of views of one build', async () => {
             answer({ 'gaming-pc': fresh }, 20);
 
             const burst = [call({ slug: 'gaming-pc' }), call({ slug: 'gaming-pc' }), call({ slug: 'gaming-pc' })];
@@ -243,13 +288,17 @@ describe('the held build route', () => {
         });
 
         it('remembers at most 500 builds and forgets the oldest first', async () => {
-            answer({});
-            for (let i = 0; i < 520; i += 1) await call({ slug: `build-${i}` });
+            vi.mocked(publicGetOptional).mockResolvedValue({ availability: 'Available' });
+            for (let i = 0; i < 520; i += 1) {
+                await call({ slug: `build-${i}` });
+                vi.setSystemTime(Date.now() + 1_001);
+            }
             expect(checkedSlugCount()).toBe(500);
             vi.mocked(publicGetOptional).mockClear();
 
             await call({ slug: 'build-519' });
             expect(publicGetOptional).not.toHaveBeenCalled();
+            vi.setSystemTime(Date.now() + 1_001);
             await call({ slug: 'build-0' });
             expect(publicGetOptional).toHaveBeenCalledTimes(READS);
         });
@@ -277,14 +326,14 @@ describe('the held build route', () => {
 
             expect(await (await first).json()).toEqual({ revalidated: false });
             expect(revalidateTag).not.toHaveBeenCalled();
-            expect(await (await call({ slug: 'kontor-pc' })).json()).toEqual({ revalidated: true });
+            expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: true });
         });
 
         it('answers false at once beyond three waiters', async () => {
             vi.mocked(publicGetOptional).mockReturnValue(never());
 
             const running = call({ slug: 'a' });
-            await settle();
+            await vi.advanceTimersByTimeAsync(1_001);
             const waiters = [call({ slug: 'b' }), call({ slug: 'c' }), call({ slug: 'd' })];
             await settle();
             const extra = await call({ slug: 'e' });
@@ -299,25 +348,31 @@ describe('the held build route', () => {
         it('lets a waiter give up after three seconds in the queue', async () => {
             vi.mocked(publicGetOptional).mockReturnValue(never());
 
+            // The first check runs from 0 to 2 s. Three waiters join at 1 s, so they give up at 4 s.
             const first = call({ slug: 'a' });
-            await settle();
+            await vi.advanceTimersByTimeAsync(1_001);
             const second = call({ slug: 'b' });
             const third = call({ slug: 'c' });
+            const fourth = call({ slug: 'd' });
             await settle();
-            let thirdAnswer: unknown = null;
-            void third.then(res => res.json()).then(body => { thirdAnswer = body; });
-
-            await vi.advanceTimersByTimeAsync(2_001);
-            // The first check timed out, so the second request is reading now and the third still waits.
-            expect(publicGetOptional).toHaveBeenCalledTimes(2 * READS);
-            expect(thirdAnswer).toBeNull();
+            let fourthAnswer: unknown = null;
+            void fourth.then(res => res.json()).then(body => { fourthAnswer = body; });
 
             await vi.advanceTimersByTimeAsync(1_000);
-            expect(thirdAnswer).toEqual({ revalidated: false });
+            // The first check timed out, so the second request is reading now and the others still wait.
             expect(publicGetOptional).toHaveBeenCalledTimes(2 * READS);
 
+            await vi.advanceTimersByTimeAsync(1_999);
+            // The second check timed out just before the waiters' patience ran out, so the third request is reading now.
+            expect(publicGetOptional).toHaveBeenCalledTimes(3 * READS);
+            expect(fourthAnswer).toBeNull();
+
+            await vi.advanceTimersByTimeAsync(2);
+            expect(fourthAnswer).toEqual({ revalidated: false });
+            expect(publicGetOptional).toHaveBeenCalledTimes(3 * READS);
+
             await vi.advanceTimersByTimeAsync(5_000);
-            await Promise.all([first, second]);
+            await Promise.all([first, second, third]);
             expect(revalidateTag).not.toHaveBeenCalled();
         });
     });
@@ -341,6 +396,43 @@ describe('the held build route', () => {
 
         expect(res.status).toBe(400);
         expect(publicGetOptional).not.toHaveBeenCalled();
+    });
+
+    it('answers 413 when Content-Length says the body is over 1 KB', async () => {
+        const res = await POST(new NextRequest('http://localhost/api/shop/held', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'content-length': '1025' },
+            body: JSON.stringify({ slug: 'gaming-pc' }),
+        }));
+
+        expect(res.status).toBe(413);
+        expect(publicGetOptional).not.toHaveBeenCalled();
+    });
+
+    it('answers 413 for a body over 1 KB that sends no Content-Length', async () => {
+        const big = new TextEncoder().encode(JSON.stringify({ slug: 'gaming-pc', pad: 'x'.repeat(2_000) }));
+        const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(big); controller.close(); } });
+        const req = new NextRequest('http://localhost/api/shop/held', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: stream,
+            duplex: 'half',
+        } as ConstructorParameters<typeof NextRequest>[1]);
+        expect(req.headers.get('content-length')).toBeNull();
+
+        const res = await POST(req);
+
+        expect(res.status).toBe(413);
+        expect(publicGetOptional).not.toHaveBeenCalled();
+    });
+
+    it('accepts a body of exactly 1 KB', async () => {
+        answer({ 'gaming-pc': fresh });
+        const body = JSON.stringify({ slug: 'gaming-pc', pad: '' });
+        const padded = JSON.stringify({ slug: 'gaming-pc', pad: 'x'.repeat(1_024 - body.length) });
+        expect(padded.length).toBe(1_024);
+
+        expect((await call(padded)).status).toBe(200);
     });
 
     it('answers 415 unless the body is JSON', async () => {
