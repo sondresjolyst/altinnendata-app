@@ -6,6 +6,11 @@ const text = { scopeWrite: 'Lese og lage utkast', scopeRead: 'Bare lese' };
 describe('scopeBadge', () => {
     it('shows write access when the scopes include content:write', () => {
         expect(scopeBadge(['content:read', 'content:write'], text)).toEqual({ tone: 'write', label: 'Lese og lage utkast' });
+        expect(scopeBadge(['content:write'], text)).toEqual({ tone: 'write', label: 'Lese og lage utkast' });
+    });
+
+    it('shows write access even next to an unknown scope', () => {
+        expect(scopeBadge(['content:read', 'content:write', 'orders:read'], text)).toEqual({ tone: 'write', label: 'Lese og lage utkast' });
     });
 
     it('shows read only for content:read alone', () => {

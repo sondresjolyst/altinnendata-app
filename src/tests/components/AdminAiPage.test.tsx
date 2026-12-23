@@ -121,7 +121,7 @@ describe('the admin AI connection page', () => {
         expect(within(second).getByText(new RegExp(text.neverUsed))).toBeInTheDocument();
     });
 
-    it('shows a badge for what each app may do, right after the name', async () => {
+    it('shows a badge for what each app may do in its row', async () => {
         mcp.listConnections.mockResolvedValue([
             connection('a', 'Chat-app'),
             connection('b', 'Annen app', { scopes: ['content:read'] }),
@@ -129,12 +129,14 @@ describe('the admin AI connection page', () => {
             connection('d', 'Tom app', { scopes: [] }),
         ]);
         render(withLocale(<AdminAiPage />));
-        const write = (await screen.findByText('Chat-app')).closest('p')!;
-        expect(within(write).getByText(text.scopeWrite)).toHaveClass('bg-amber-50', 'ml-2', 'align-middle');
-        const read = screen.getByText('Annen app').closest('p')!;
-        expect(within(read).getByText(text.scopeRead)).toHaveClass('bg-gray-100', 'ml-2', 'align-middle');
-        expect(within(screen.getByText('Ny app').closest('p')!).getByText('orders:read')).toHaveClass('bg-gray-100');
-        expect(screen.getByText('Tom app').closest('p')!.children).toHaveLength(0);
+        const write = (await screen.findByText('Chat-app')).closest('li')!;
+        expect(within(write).getByText(text.scopeWrite)).toHaveClass('bg-amber-50');
+        const read = screen.getByText('Annen app').closest('li')!;
+        expect(within(read).getByText(text.scopeRead)).toHaveClass('bg-gray-100');
+        expect(within(screen.getByText('Ny app').closest('li')!).getByText('orders:read')).toBeInTheDocument();
+        const empty = screen.getByText('Tom app').closest('li')!;
+        expect(within(empty).queryByText(text.scopeWrite)).not.toBeInTheDocument();
+        expect(within(empty).queryByText(text.scopeRead)).not.toBeInTheDocument();
     });
 
     it('shows the badges in English', async () => {
@@ -145,14 +147,13 @@ describe('the admin AI connection page', () => {
     });
 
     it('shows no badge and does not break when an older API sends no scopes', async () => {
-        const old: Partial<McpConnection> = connection('a', 'Chat-app');
+        const old = connection('a', 'Chat-app');
         delete old.scopes;
         mcp.listConnections.mockResolvedValue([old]);
         render(withLocale(<AdminAiPage />));
-        const name = (await screen.findByText('Chat-app')).closest('p')!;
-        expect(name.children).toHaveLength(0);
-        expect(screen.queryByText(text.scopeWrite)).not.toBeInTheDocument();
-        expect(screen.queryByText(text.scopeRead)).not.toBeInTheDocument();
+        const row = (await screen.findByText('Chat-app')).closest('li')!;
+        expect(within(row).queryByText(text.scopeWrite)).not.toBeInTheDocument();
+        expect(within(row).queryByText(text.scopeRead)).not.toBeInTheDocument();
     });
 
     it('falls back to the host and then to a generic name when the client has none', async () => {

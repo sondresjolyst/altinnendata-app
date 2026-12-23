@@ -9,7 +9,7 @@ export interface McpConnection {
     createdAt: string;
     lastUsedAt: string | null;
     /** What the app may do, such as `content:read` and `content:write`. Missing from older API versions. */
-    scopes: string[];
+    scopes?: string[];
 }
 
 /** The address and name the server gives for the MCP endpoint. */
