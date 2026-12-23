@@ -1,6 +1,7 @@
 import axiosInstance from './axiosInstance';
 import { request } from '@sjolystinnovation/app-kit/api';
 import { publicGetOptional } from '@/lib/publicApi';
+import { REVALIDATE_TARGETS, revalidateTarget } from '@/lib/cacheTags';
 
 export interface UploadedImage {
     id: string;
@@ -32,6 +33,9 @@ export async function fetchImageDimensions(ids: readonly (string | null)[], tags
     return Object.fromEntries(measured.map(({ id, width, height }) => [id, { width, height }]));
 }
 
+// The pages that can show a content image: build photos, article covers and image sections, and the image sections of the front and about pages.
+const IMAGE_TARGETS = [REVALIDATE_TARGETS.builds, REVALIDATE_TARGETS.articles, REVALIDATE_TARGETS.home, REVALIDATE_TARGETS.about];
+
 const ImageService = {
     upload(file: File): Promise<UploadedImage> {
         const form = new FormData();
@@ -39,8 +43,10 @@ const ImageService = {
         return request(() => axiosInstance.post<UploadedImage>('/content-images', form), 'Failed to upload image');
     },
 
-    remove: (id: string) =>
-        request(() => axiosInstance.delete(`/content-images/${id}`), 'Failed to delete image'),
+    remove: async (id: string) => {
+        await request(() => axiosInstance.delete(`/content-images/${id}`), 'Failed to delete image');
+        await Promise.all(IMAGE_TARGETS.map(target => revalidateTarget(target)));
+    },
 };
 
 export default ImageService;
