@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { POST, resetHeldThrottle } from '@/app/api/shop/held/route';
+import { POST, checkedSlugCount, resetHeldThrottle } from '@/app/api/shop/held/route';
 import { publicGetOptional } from '@/lib/publicApi';
 import { TARGET_PATHS } from '@/lib/cacheTags';
 import { LOCALES } from '@/i18n/config';
@@ -95,7 +95,7 @@ describe('the held build route', () => {
         expect(revalidateTag).not.toHaveBeenCalled();
     });
 
-    it.each([['live', true], ['cached', false]])('purges nothing when the %s read fails, and a failed read does not use up the window', async (_, liveFails) => {
+    it.each([['live', true], ['cached', false]])('purges nothing when the %s read fails, and a failed read does not use up the purge window', async (_, liveFails) => {
         vi.mocked(publicGetOptional).mockImplementation(async (_path: string, options?: unknown) => {
             if (isLive(options) === liveFails) throw new Error('down');
             return { availability: liveFails ? 'Available' : 'Sold' };
@@ -103,8 +103,8 @@ describe('the held build route', () => {
         expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: false });
         expect(revalidatePath).not.toHaveBeenCalled();
 
-        answer({ 'gaming-pc': stale });
-        expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: true });
+        answer({ 'kontor-pc': stale });
+        expect(await (await call({ slug: 'kontor-pc' })).json()).toEqual({ revalidated: true });
     });
 
     it('purges nothing when the API answers without a status', async () => {
@@ -179,9 +179,10 @@ describe('the held build route', () => {
             return { availability: 'Available' };
         });
 
-        await Promise.all(Array.from({ length: 6 }, () => call({ slug: 'gaming-pc' })));
+        await Promise.all(['a', 'b', 'c', 'd'].map(slug => call({ slug })));
 
         expect(most).toBe(READS);
+        expect(publicGetOptional).toHaveBeenCalledTimes(4 * READS);
         expect(revalidateTag).not.toHaveBeenCalled();
     });
 
@@ -194,6 +195,64 @@ describe('the held build route', () => {
 
         expect(await (await first).json()).toEqual({ revalidated: false });
         expect(await (await second).json()).toEqual({ revalidated: true });
+    });
+
+    describe('the window per build', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('reads nothing for a build checked in the last ten seconds, even when the first check found it up to date', async () => {
+            answer({ 'gaming-pc': fresh });
+            await call({ slug: 'gaming-pc' });
+            vi.mocked(publicGetOptional).mockClear();
+
+            await vi.advanceTimersByTimeAsync(9_999);
+            expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: false });
+            expect(publicGetOptional).not.toHaveBeenCalled();
+        });
+
+        it('still checks another build inside the window', async () => {
+            answer({ 'gaming-pc': fresh, 'kontor-pc': fresh });
+            await call({ slug: 'gaming-pc' });
+            vi.mocked(publicGetOptional).mockClear();
+
+            await call({ slug: 'kontor-pc' });
+            expect(publicGetOptional).toHaveBeenCalledTimes(READS);
+        });
+
+        it('checks the build again once the window has passed', async () => {
+            answer({ 'gaming-pc': fresh });
+            await call({ slug: 'gaming-pc' });
+            vi.mocked(publicGetOptional).mockClear();
+
+            await vi.advanceTimersByTimeAsync(10_001);
+            await call({ slug: 'gaming-pc' });
+            expect(publicGetOptional).toHaveBeenCalledTimes(READS);
+        });
+
+        it('costs one set of reads for a burst of views of one build, counted from when the check starts', async () => {
+            answer({ 'gaming-pc': fresh }, 20);
+
+            const burst = [call({ slug: 'gaming-pc' }), call({ slug: 'gaming-pc' }), call({ slug: 'gaming-pc' })];
+            await vi.advanceTimersByTimeAsync(100);
+            const answers = await Promise.all(burst.map(res => res.then(r => r.json())));
+
+            expect(answers).toEqual([{ revalidated: false }, { revalidated: false }, { revalidated: false }]);
+
+            expect(publicGetOptional).toHaveBeenCalledTimes(READS);
+        });
+
+        it('remembers at most 500 builds and forgets the oldest first', async () => {
+            answer({});
+            for (let i = 0; i < 520; i += 1) await call({ slug: `build-${i}` });
+            expect(checkedSlugCount()).toBe(500);
+            vi.mocked(publicGetOptional).mockClear();
+
+            await call({ slug: 'build-519' });
+            expect(publicGetOptional).not.toHaveBeenCalled();
+            await call({ slug: 'build-0' });
+            expect(publicGetOptional).toHaveBeenCalledTimes(READS);
+        });
     });
 
     describe('with a slow API', () => {
@@ -218,7 +277,7 @@ describe('the held build route', () => {
 
             expect(await (await first).json()).toEqual({ revalidated: false });
             expect(revalidateTag).not.toHaveBeenCalled();
-            expect(await (await call({ slug: 'gaming-pc' })).json()).toEqual({ revalidated: true });
+            expect(await (await call({ slug: 'kontor-pc' })).json()).toEqual({ revalidated: true });
         });
 
         it('answers false at once beyond three waiters', async () => {

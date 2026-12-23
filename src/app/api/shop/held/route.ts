@@ -13,6 +13,8 @@ const THROTTLE_MS = 10_000;
 const MAX_WAITERS = 3;
 const QUEUE_TIMEOUT_MS = 3_000;
 const READ_TIMEOUT_MS = 2_000;
+const SLUG_WINDOW_MS = 10_000;
+const MAX_CHECKED_SLUGS = 500;
 
 // When the pages were last purged. The purge covers every build page, so one window serves the whole process.
 let lastPurge = Number.NEGATIVE_INFINITY;
@@ -20,6 +22,26 @@ let lastPurge = Number.NEGATIVE_INFINITY;
 let inFlight: Promise<boolean> | null = null;
 // How many requests are waiting for their turn. The endpoint is open, so the queue is short.
 let waiting = 0;
+// When each slug was last checked, oldest first. Every build page view asks, so one check per slug and window is enough.
+// Any valid slug is accepted, so the map is capped and the oldest entries go first.
+const checkedAt = new Map<string, number>();
+
+function checkedRecently(slug: string): boolean {
+    const at = checkedAt.get(slug);
+    return at !== undefined && Date.now() - at < SLUG_WINDOW_MS;
+}
+
+/** Records that a check of `slug` starts now, so a burst of views for one build costs one set of reads. */
+function recordCheck(slug: string) {
+    checkedAt.delete(slug);
+    checkedAt.set(slug, Date.now());
+    while (checkedAt.size > MAX_CHECKED_SLUGS) checkedAt.delete(checkedAt.keys().next().value!);
+}
+
+/** How many slugs the window remembers. For tests. */
+export function checkedSlugCount() {
+    return checkedAt.size;
+}
 
 /** Resolves with `value` after `ms`, or never settles late work: the timer is cleared by `cancel`. */
 function after<T>(ms: number, value: T): { promise: Promise<T>; cancel: () => void } {
@@ -35,6 +57,7 @@ export function resetHeldThrottle() {
     lastPurge = Number.NEGATIVE_INFINITY;
     inFlight = null;
     waiting = 0;
+    checkedAt.clear();
 }
 
 /** Reads the build as each locale's build page has it cached and as it is live. Null when any read fails, finds no build or runs out of time. */
@@ -82,6 +105,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ message: 'Expected a build slug' }, { status: 400 });
     }
 
+    if (checkedRecently(slug)) return NextResponse.json({ revalidated: false });
+
     // Wait for the check in flight, in a short queue and for a short time. The loop matters: another waiter may take the turn first.
     if (inFlight) {
         if (waiting >= MAX_WAITERS) return NextResponse.json({ revalidated: false });
@@ -97,9 +122,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             waiting -= 1;
         }
     }
-    if (Date.now() - lastPurge < THROTTLE_MS) return NextResponse.json({ revalidated: false });
+    if (Date.now() - lastPurge < THROTTLE_MS || checkedRecently(slug)) return NextResponse.json({ revalidated: false });
 
     // Nothing awaits between the loop and this line, so this request is the only one checking.
+    recordCheck(slug);
     const check = purgeIfStale(slug);
     inFlight = check;
     try {
