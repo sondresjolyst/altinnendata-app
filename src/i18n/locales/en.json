@@ -344,6 +344,8 @@
       "lastUsed": "Last used {date}",
       "neverUsed": "Never used",
       "unknownApp": "Unknown app",
+      "scopeWrite": "Read and create drafts",
+      "scopeRead": "Read only",
       "revoke": "Remove access",
       "revokeConfirm": "Remove access for {app}? {app} will no longer be able to read or change the content.",
       "loadFailed": "Could not load the connections. Reload the page.",

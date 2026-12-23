@@ -32,6 +32,7 @@ const connection = (id: string, name: string, overrides: Partial<McpConnection> 
     clientHost: 'claude.ai',
     createdAt: '2026-12-18T10:00:00Z',
     lastUsedAt: '2026-12-19T08:00:00Z',
+    scopes: ['content:read', 'content:write'],
     ...overrides,
 });
 
@@ -118,6 +119,41 @@ describe('the admin AI connection page', () => {
         expect(within(first).getByText(/19\. desember 2026/)).toBeInTheDocument();
         expect(within(first).queryByText(new RegExp(text.neverUsed))).not.toBeInTheDocument();
         expect(within(second).getByText(new RegExp(text.neverUsed))).toBeInTheDocument();
+    });
+
+    it('shows a badge for what each app may do in its row', async () => {
+        mcp.listConnections.mockResolvedValue([
+            connection('a', 'Chat-app'),
+            connection('b', 'Annen app', { scopes: ['content:read'] }),
+            connection('c', 'Ny app', { scopes: ['orders:read'] }),
+            connection('d', 'Tom app', { scopes: [] }),
+        ]);
+        render(withLocale(<AdminAiPage />));
+        const write = (await screen.findByText('Chat-app')).closest('li')!;
+        expect(within(write).getByText(text.scopeWrite)).toHaveClass('bg-amber-50');
+        const read = screen.getByText('Annen app').closest('li')!;
+        expect(within(read).getByText(text.scopeRead)).toHaveClass('bg-gray-100');
+        expect(within(screen.getByText('Ny app').closest('li')!).getByText('orders:read')).toBeInTheDocument();
+        const empty = screen.getByText('Tom app').closest('li')!;
+        expect(within(empty).queryByText(text.scopeWrite)).not.toBeInTheDocument();
+        expect(within(empty).queryByText(text.scopeRead)).not.toBeInTheDocument();
+    });
+
+    it('shows the badges in English', async () => {
+        mcp.listConnections.mockResolvedValue([connection('a', 'Chat-app'), connection('b', 'Annen app', { scopes: ['content:read'] })]);
+        render(withLocale(<AdminAiPage />, 'en'));
+        expect(await screen.findByText('Read and create drafts')).toBeInTheDocument();
+        expect(screen.getByText('Read only')).toBeInTheDocument();
+    });
+
+    it('shows no badge and does not break when an older API sends no scopes', async () => {
+        const old = connection('a', 'Chat-app');
+        delete old.scopes;
+        mcp.listConnections.mockResolvedValue([old]);
+        render(withLocale(<AdminAiPage />));
+        const row = (await screen.findByText('Chat-app')).closest('li')!;
+        expect(within(row).queryByText(text.scopeWrite)).not.toBeInTheDocument();
+        expect(within(row).queryByText(text.scopeRead)).not.toBeInTheDocument();
     });
 
     it('falls back to the host and then to a generic name when the client has none', async () => {

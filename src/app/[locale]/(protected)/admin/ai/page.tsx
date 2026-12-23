@@ -9,9 +9,15 @@ import McpService, { type McpConnection } from '@/services/mcpService';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { localeHref } from '@/i18n/config';
 import { formatDate } from '@/lib/format';
+import { scopeBadge, type ScopeBadge } from '@/lib/mcpScopes';
 import Danger from '@/components/admin/Danger';
 
 const codeClass = 'rounded bg-gray-100 px-1 text-gray-900';
+
+const badgeClass: Record<ScopeBadge['tone'], string> = {
+    write: 'rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200',
+    read: 'rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700 ring-1 ring-gray-200',
+};
 
 // Words between backticks are button or menu names, shown as inline code.
 function marked(value: string) {
@@ -159,28 +165,36 @@ export default function AdminAiPage() {
                     <p className="text-gray-500">{text.empty}</p>
                 ) : (
                     <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200">
-                        {connections.map(connection => (
-                            <li key={connection.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                                <div className="flex-1 min-w-[12rem]">
-                                    <p className="font-semibold text-gray-900 break-words">{connection.clientName ?? connection.clientHost ?? text.unknownApp}</p>
-                                    {connection.clientHost && <p className="text-xs text-gray-500">{connection.clientHost}</p>}
-                                    <p className="text-xs text-gray-500">
-                                        {fillTemplate(text.connected, { date: formatDate(connection.createdAt, locale) })}
-                                        {' · '}
-                                        {connection.lastUsedAt
-                                            ? fillTemplate(text.lastUsed, { date: formatDate(connection.lastUsedAt, locale) })
-                                            : text.neverUsed}
-                                    </p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setRemoving(connection)}
-                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50"
-                                >
-                                    {text.revoke}
-                                </button>
-                            </li>
-                        ))}
+                        {connections.map(connection => {
+                            const badge = scopeBadge(connection.scopes, text);
+                            return (
+                                <li key={connection.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                                    <div className="flex-1 min-w-[12rem]">
+                                        <p className="font-semibold text-gray-900 break-words">
+                                            {connection.clientName ?? connection.clientHost ?? text.unknownApp}
+                                            {badge && (
+                                                <span className={`ml-2 inline-block align-middle ${badgeClass[badge.tone]}`}>{badge.label}</span>
+                                            )}
+                                        </p>
+                                        {connection.clientHost && <p className="text-xs text-gray-500">{connection.clientHost}</p>}
+                                        <p className="text-xs text-gray-500">
+                                            {fillTemplate(text.connected, { date: formatDate(connection.createdAt, locale) })}
+                                            {' · '}
+                                            {connection.lastUsedAt
+                                                ? fillTemplate(text.lastUsed, { date: formatDate(connection.lastUsedAt, locale) })
+                                                : text.neverUsed}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setRemoving(connection)}
+                                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+                                    >
+                                        {text.revoke}
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
             </section>
