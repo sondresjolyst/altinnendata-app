@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import type { PublicGetOptions } from '@sjolystinnovation/app-kit/server';
 import { publicGetOptional } from '@/lib/publicApi';
+import { BUILD_PAGE_READ, buildPath } from '@/lib/publicBuild';
 import { REVALIDATE_TARGETS, TARGET_PATHS } from '@/lib/cacheTags';
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/i18n/config';
 import type { BuildDetail } from '@/services/buildService';
 
 const MAX_SLUG_LENGTH = 160;
@@ -34,13 +37,24 @@ export function resetHeldThrottle() {
     waiting = 0;
 }
 
-/** Reads the build and purges the build pages when it is Reserved right now. Any failure or other answer purges nothing. */
-async function purgeIfReserved(slug: string): Promise<boolean> {
-    // A read that takes longer than the limit counts as not Reserved.
-    const read = publicGetOptional<Pick<BuildDetail, 'availability'>>(`/builds/${slug}?locale=no`, { revalidate: 0 }).catch(() => null);
+/** Reads the build as each locale's build page has it cached and as it is live. Null when any read fails, finds no build or runs out of time. */
+async function readCachedAndLive(slug: string): Promise<{ live: string; cached: string[] } | null> {
+    const read = (locale: Locale, options: PublicGetOptions) =>
+        publicGetOptional<Pick<BuildDetail, 'availability'>>(buildPath(slug, locale), options).then(build => {
+            if (typeof build?.availability !== 'string') throw new Error('No build');
+            return build.availability;
+        });
+    const reads = Promise.all([read(DEFAULT_LOCALE, { revalidate: 0 }), ...LOCALES.map(locale => read(locale, BUILD_PAGE_READ))])
+        .then(([live, ...cached]) => ({ live, cached }))
+        .catch(() => null);
     const limit = after<null>(READ_TIMEOUT_MS, null);
-    const build = await Promise.race([read, limit.promise]).finally(limit.cancel);
-    if (build?.availability !== 'Reserved') return false;
+    return Promise.race([reads, limit.promise]).finally(limit.cancel);
+}
+
+/** Purges the build pages when a cached build page shows another status than the live build. Any failure purges nothing. */
+async function purgeIfStale(slug: string): Promise<boolean> {
+    const status = await readCachedAndLive(slug);
+    if (!status || status.cached.every(cached => cached === status.live)) return false;
 
     lastPurge = Date.now();
     for (const path of TARGET_PATHS[REVALIDATE_TARGETS.builds]) {
@@ -52,9 +66,10 @@ async function purgeIfReserved(slug: string): Promise<boolean> {
 }
 
 /**
- * Called by the buyer's browser once checkout has held a build. It reads the build live and purges the
- * build pages only when the build is Reserved right now, so no caller can force a rebuild of a build that
- * is on sale, sold or missing. It needs no session, because the buyer may be anonymous.
+ * Called by the buyer's browser after checkout holds a build, on the return from Vipps, and by every
+ * build page view. It purges the build pages only when the status a cached page shows differs from
+ * the live one, so no caller can force a rebuild of pages that are up to date. It needs no session,
+ * because the buyer may be anonymous.
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
     if (!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
@@ -85,7 +100,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (Date.now() - lastPurge < THROTTLE_MS) return NextResponse.json({ revalidated: false });
 
     // Nothing awaits between the loop and this line, so this request is the only one checking.
-    const check = purgeIfReserved(slug);
+    const check = purgeIfStale(slug);
     inFlight = check;
     try {
         return NextResponse.json({ revalidated: await check });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PaymentReturn, usePollUntilFinal, type PaymentReturnState } from '@sjolystinnovation/app-kit/payments';
 import { localeHref, type Locale } from '@/i18n/config';
@@ -11,6 +11,7 @@ import { useConsent } from '@sjolystinnovation/app-kit/consent';
 import { trackPurchaseOnce } from '@/lib/pixelEvents';
 import { cleanOrderAddress, entryOrderToken, queryToken, syncRouter } from '@/lib/orderLinks';
 import { CONSENT_OPTIONS } from '@/lib/consent';
+import { checkBuildPages } from '@/lib/buildPagesCheck';
 import ShopService, { type OrderStatusInfo } from '@/services/shopService';
 
 /** An answer of the poll, with the token it was asked for, so an answer for another entry is never shown. */
@@ -76,6 +77,17 @@ export default function ShopReturn({ locale }: { locale: Locale }) {
         setPolled(token);
         refresh();
     }, [token, polled, refresh]);
+    // The cached build pages may still show the build as it was before the payment. The order's build is checked once
+    // when its first answer comes, and once more when Vipps has answered, if the first answer was still pending.
+    const checkedBuild = useRef<string | null>(null);
+    useEffect(() => {
+        const slug = answer?.order?.buildSlug;
+        if (!answer || !slug) return;
+        const key = `${answer.token}:${answer.order?.status === 'Pending' ? 'pending' : 'final'}`;
+        if (checkedBuild.current === key) return;
+        checkedBuild.current = key;
+        checkBuildPages(slug);
+    }, [answer]);
     const { marketing } = useConsent(CONSENT_OPTIONS);
 
     // A Purchase to each marketing pixel once the payment is reserved or taken, once per order and pixel in this browser.
