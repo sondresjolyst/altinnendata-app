@@ -8,7 +8,7 @@ beforeEach(() => Object.values(mocks).forEach(fn => fn.mockReset()));
 
 describe('McpService', () => {
     it('lists the connections', async () => {
-        const list = [{ id: 'a', clientName: 'Claude', clientHost: 'claude.ai', createdAt: '2026-12-18T10:00:00Z', lastUsedAt: null }];
+        const list = [{ id: 'a', clientName: 'Claude', clientHost: 'claude.ai', createdAt: '2026-12-18T10:00:00Z', lastUsedAt: null, scopes: ['content:read'] }];
         mocks.get.mockResolvedValue({ data: list });
         expect(await McpService.listConnections()).toEqual(list);
         expect(mocks.get).toHaveBeenCalledWith('/mcp/connections');
