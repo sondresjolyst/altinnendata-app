@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.27.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.26.0...v1.27.0) (2026-12-23)
+
+
+### Features
+
+* **admin:** show the scopes of each AI connection ([#322](https://github.com/sondresjolyst/altinnendata-app/issues/322)) ([8e28c17](https://github.com/sondresjolyst/altinnendata-app/commit/8e28c170aa4c5c8bdbd19d1d4c9b79ef9594c11d)), closes [#321](https://github.com/sondresjolyst/altinnendata-app/issues/321)
+
+
+### Bug Fixes
+
+* **builds:** purge build pages after payment status and catalog changes ([#324](https://github.com/sondresjolyst/altinnendata-app/issues/324)) ([088674a](https://github.com/sondresjolyst/altinnendata-app/commit/088674a84366f31124633d64b08eabf5315deaad)), closes [#281](https://github.com/sondresjolyst/altinnendata-app/issues/281)
+
 ## [1.26.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.25.0...v1.26.0) (2026-12-22)
 
 
