@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { POST, resetClientErrorLimit } from '@/app/api/client-error/route';
+import { POST } from '@/app/api/client-error/route';
+import { MAX_BYTES_PER_WINDOW, resetClientErrorBudget } from '@/lib/clientErrorLimit';
 import { CLIENT_ERROR_LIMITS } from '@/lib/clientError';
 
 const call = (body: unknown, headers: Record<string, string> = {}) =>
@@ -16,7 +17,7 @@ const logged = () => JSON.parse(log.mock.calls[0][0] as string);
 
 describe('the client error route', () => {
     beforeEach(() => {
-        resetClientErrorLimit();
+        resetClientErrorBudget();
         log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
@@ -63,6 +64,28 @@ describe('the client error route', () => {
         expect(logged().path).toBe('');
     });
 
+    it('scrubs URLs inside the message and stack: tokens, ids, query strings and fragments', async () => {
+        await call({
+            message: 'Failed to fetch https://www.altinnendata.no/api/shop/orders/status?token=secret123#frag now',
+            stack: 'at a (https://www.altinnendata.no/no/shop/pay/payTOKEN) at b (/en/admin/enquiries/77?x=1)',
+        });
+
+        const line = log.mock.calls[0][0] as string;
+        expect(line).not.toMatch(/secret123|payTOKEN|frag|\/77/);
+        expect(logged().message).toBe('Failed to fetch https://www.altinnendata.no/api/shop/orders/status now');
+        expect(logged().stack).toBe('at a (https://www.altinnendata.no/no/shop/pay/[token]) at b (/en/admin/enquiries/[id])');
+    });
+
+    it('keeps the line and column of a stack frame when it drops the query', async () => {
+        await call({ stack: 'at x (https://www.altinnendata.no/_next/static/chunks/08xn29iy_d4d_.js?dpl=abc:1:10207)' });
+        expect(logged().stack).toBe('at x (https://www.altinnendata.no/_next/static/chunks/08xn29iy_d4d_.js:1:10207)');
+    });
+
+    it('keeps a bare React error code in the message', async () => {
+        await call({ message: 'Minified React error #418; visit https://react.dev/errors/418?args[]=x for the full message' });
+        expect(logged().message).toBe('Minified React error #418; visit https://react.dev/errors/418 for the full message');
+    });
+
     it('keeps each field on one line, so a report cannot forge log lines', async () => {
         await call({ message: 'first\n{"event":"fake"}\r\u2028next', stack: 'a\nb' });
 
@@ -91,6 +114,31 @@ describe('the client error route', () => {
         const res = await call({ message: 'x'.repeat(5_000) });
         expect(res.status).toBe(413);
         expect(log).not.toHaveBeenCalled();
+    });
+
+    it('drops a streamed body that grows past the cap, whatever Content-Length says', async () => {
+        const big = new TextEncoder().encode(JSON.stringify({ message: 'x'.repeat(5_000) }));
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                for (let i = 0; i < big.length; i += 1_000) controller.enqueue(big.slice(i, i + 1_000));
+                controller.close();
+            },
+        });
+        const req = new NextRequest('http://localhost/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '10' }, body, duplex: 'half' } as ConstructorParameters<typeof NextRequest>[1]);
+
+        expect((await POST(req)).status).toBe(413);
+        expect(log).not.toHaveBeenCalled();
+    });
+
+    it('stops logging once the bytes for the minute run out, even under the report count', async () => {
+        vi.useFakeTimers();
+        const report = { message: 'm'.repeat(450), stack: 's'.repeat(950) };
+        let logged = 0;
+        for (let i = 0; i < 30; i++) if ((await call(report)).status === 204) logged++;
+
+        expect(logged).toBeLessThan(30);
+        const bytes = log.mock.calls.reduce((sum: number, [line]: unknown[]) => sum + Buffer.byteLength(line as string), 0);
+        expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_WINDOW);
     });
 
     it('drops malformed JSON and non-objects without logging', async () => {

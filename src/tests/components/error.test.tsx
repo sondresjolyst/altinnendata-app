@@ -70,6 +70,16 @@ describe('error boundary', () => {
         expect(await sentReport()).toMatchObject({ path: '/no/builds/a/buy', name: 'TypeError', message: '(0 , p.$) is not a function', digest: 'abc123' });
     });
 
+    it('scrubs tokens and query strings from the message and stack before sending', async () => {
+        const error = new Error('Failed to load /no/shop/pay/payTOKEN?token=secret123');
+        error.stack = 'Error at x (https://www.altinnendata.no/no/shop/pay/payTOKEN?a=b)';
+        renderError('no', error);
+
+        const report = await sentReport();
+        expect(JSON.stringify(report)).not.toMatch(/payTOKEN|secret123/);
+        expect(report.message).toBe('Failed to load /no/shop/pay/[token]');
+    });
+
     it('falls back to fetch when the beacon is refused', () => {
         sendBeacon.mockReturnValue(false);
         const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));

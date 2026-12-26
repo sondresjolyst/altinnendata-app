@@ -450,7 +450,8 @@ describe('the order page paths in the source', () => {
 
     /**
      * The files that may name the order pages: the two route pages, the API paths in the shop service, the component
-     * that cleans the address and the pay page that opens its link again with a full page load. A new file that names
+     * that cleans the address, the pay page that opens its link again with a full page load, and the error report that
+     * masks the payment token before it is logged. A new file that names
      * them, such as a link in the app, has to be looked at first, since the pages are meant to be opened by a full
      * page load.
      */
@@ -459,6 +460,7 @@ describe('the order page paths in the source', () => {
         'app/[locale]/shop/return/page.tsx',
         'components/shop/CleanOrderAddress.tsx',
         'components/shop/PayLinkResume.tsx',
+        'lib/clientError.ts',
         'services/shopService.ts',
     ];
 

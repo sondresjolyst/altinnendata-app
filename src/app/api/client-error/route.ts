@@ -1,30 +1,8 @@
 import { NextRequest } from 'next/server';
-import { CLIENT_ERROR_LIMITS, oneLine, safePath } from '@/lib/clientError';
+import { CLIENT_ERROR_LIMITS, oneLine, safePath, safeText } from '@/lib/clientError';
+import { takeClientErrorBudget } from '@/lib/clientErrorLimit';
 
 const MAX_BODY_BYTES = 4_096;
-const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 30;
-
-// The endpoint is open, so the log takes at most MAX_PER_WINDOW reports a minute from everyone together.
-let windowStart = Number.NEGATIVE_INFINITY;
-let inWindow = 0;
-
-/** Forgets the rate limit. For tests. */
-export function resetClientErrorLimit() {
-    windowStart = Number.NEGATIVE_INFINITY;
-    inWindow = 0;
-}
-
-function allowed(): boolean {
-    const now = Date.now();
-    if (now - windowStart >= WINDOW_MS) {
-        windowStart = now;
-        inWindow = 0;
-    }
-    if (inWindow >= MAX_PER_WINDOW) return false;
-    inWindow += 1;
-    return true;
-}
 
 /** The body as text, or null when it is larger than `MAX_BODY_BYTES`, whatever Content-Length says. */
 async function readSmallBody(req: NextRequest): Promise<string | null> {
@@ -56,25 +34,28 @@ function parseObject(text: string): Record<string, unknown> | null {
 }
 
 /**
- * Writes one line to the server log for a page that failed in the browser. Every field is cut to one short line, the
- * path loses its query string and secret segments, and nothing else from the request is kept but the browser name.
- * A report that is too large, malformed or over the rate limit is dropped without logging.
+ * Writes one line to the server log for a page that failed in the browser. Every field is cut to one short line, and
+ * every path or URL in it loses its query string and secret segments. Nothing else from the request is kept but the
+ * User-Agent header, which the access log holds as well. A report that is too large, malformed or over the minute's
+ * budget is dropped without logging.
  */
 export async function POST(req: NextRequest): Promise<Response> {
     const text = await readSmallBody(req);
     if (text === null) return new Response(null, { status: 413 });
     const report = parseObject(text);
     if (report === null) return new Response(null, { status: 400 });
-    if (!allowed()) return new Response(null, { status: 429 });
 
-    console.error(JSON.stringify({
+    const line = JSON.stringify({
         event: 'client-error',
         path: safePath(report.path),
         name: oneLine(report.name, CLIENT_ERROR_LIMITS.name),
-        message: oneLine(report.message, CLIENT_ERROR_LIMITS.message),
+        message: safeText(report.message, CLIENT_ERROR_LIMITS.message),
         digest: oneLine(report.digest, CLIENT_ERROR_LIMITS.digest),
-        stack: oneLine(report.stack, CLIENT_ERROR_LIMITS.stack),
+        stack: safeText(report.stack, CLIENT_ERROR_LIMITS.stack),
         userAgent: oneLine(req.headers.get('user-agent'), CLIENT_ERROR_LIMITS.userAgent),
-    }));
+    });
+    if (!takeClientErrorBudget(Buffer.byteLength(line))) return new Response(null, { status: 429 });
+
+    console.error(line);
     return new Response(null, { status: 204 });
 }
