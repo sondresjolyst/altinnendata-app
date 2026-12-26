@@ -8,6 +8,11 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ARG SITE_ENV=dev
 ENV SITE_ENV=${SITE_ENV}
 
+# Tells the browser which build it runs. A page left open across a deploy then reloads on its next
+# navigation instead of asking for script files the new build no longer has.
+ARG NEXT_DEPLOYMENT_ID
+ENV NEXT_DEPLOYMENT_ID=${NEXT_DEPLOYMENT_ID}
+
 WORKDIR /app
 
 COPY package.json package-lock.json ./

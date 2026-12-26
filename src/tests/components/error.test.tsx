@@ -6,13 +6,13 @@ import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { nbErrorStateStrings as nb } from '@sjolystinnovation/app-kit/locales/nb';
 import { defaultErrorStateStrings } from '@sjolystinnovation/app-kit/ui';
 
-const renderError = (locale: 'no' | 'en', reset = vi.fn()) => {
+const renderError = (locale: 'no' | 'en', retry = vi.fn()) => {
     render(
         <DictionaryProvider locale={locale}>
-            <LocaleError error={new Error('API unreachable')} reset={reset} />
+            <LocaleError error={new Error('API unreachable')} retry={retry} />
         </DictionaryProvider>,
     );
-    return reset;
+    return retry;
 };
 
 describe('error boundary', () => {
@@ -27,11 +27,11 @@ describe('error boundary', () => {
         expect(screen.getByRole('heading')).toHaveTextContent(defaultErrorStateStrings.title);
     });
 
-    it('lets the reader retry without a full reload', async () => {
-        const reset = renderError('no');
+    it('lets the reader try again, which fetches the page anew', async () => {
+        const retry = renderError('no');
         await userEvent.click(screen.getByRole('button', { name: nb.tryAgain }));
 
-        expect(reset).toHaveBeenCalledOnce();
+        expect(retry).toHaveBeenCalledOnce();
     });
 
     it('offers a way out to the front page in the current locale', () => {

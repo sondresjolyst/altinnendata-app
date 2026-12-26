@@ -63,7 +63,7 @@ jobs:
     secrets:
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
     with:
-      build_args: '{"NEXT_PUBLIC_API_URL":"${{ inputs.api_url }}","SITE_ENV":"${{ inputs.environment }}"}'
+      build_args: '{"NEXT_PUBLIC_API_URL":"${{ inputs.api_url }}","SITE_ENV":"${{ inputs.environment }}","NEXT_DEPLOYMENT_ID":"${{ github.sha }}"}'
       environment: ${{ inputs.environment }}
       registry: registry.hub.docker.com
       username: sondresjo
