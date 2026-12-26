@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.1](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.0...v1.27.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* reload pages left open across a deploy and log browser errors ([#328](https://github.com/sondresjolyst/altinnendata-app/issues/328)) ([1b7c73e](https://github.com/sondresjolyst/altinnendata-app/commit/1b7c73efe8d9ec53518e6837d13594ea5d837279))
+
 ## [1.27.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.26.0...v1.27.0) (2026-12-23)
 
 
