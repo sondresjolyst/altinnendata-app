@@ -23,7 +23,7 @@ const MASKED_SEGMENTS: [RegExp, string][] = [
 
 /**
  * A query string or fragment after a path or URL. It stops before a stack frame's `:line:column`, so the frame still
- * points at the code. Bare `#418` in prose, such as a React error code, is kept.
+ * points at the code. A hash sign in plain text, as in a React error code, is kept.
  */
 const QUERY_AFTER_PATH = new RegExp(String.raw`(/[^${URL_END}]*)[?#][^\s()'"<>]*?(?=:\d+:\d+(?![^\s)])|[\s()'"<>]|$)`, 'g');
 
