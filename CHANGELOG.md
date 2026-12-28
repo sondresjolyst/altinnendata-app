@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.27.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.1...v1.27.2) (2026-12-28)
+
+
+### Dependencies
+
+* **docker:** update node from 26.15.0-slim to 26.15.1-slim ([dd387a0](https://github.com/sondresjolyst/altinnendata-app/commit/dd387a0860509ed43a51aa20a9c7aefe7b9b5c2b))
+* **npm:** update next from 16.5.1 to 16.5.3 ([0ebbe95](https://github.com/sondresjolyst/altinnendata-app/commit/0ebbe954727b223b65bfc5820420970074e11cfa))
+
 ## [1.27.1](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.0...v1.27.1) (2026-12-26)
 
 
