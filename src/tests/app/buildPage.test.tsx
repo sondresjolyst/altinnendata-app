@@ -254,6 +254,7 @@ describe('build page sale info', () => {
     it.each([
         ['shipping has a price', [option('Shipping', 199), option('Pickup', 0)]],
         ['the shop does not ship', [option('Pickup', 0), option('HomeDelivery', 0)]],
+        ['there is no pickup', [option('Shipping', 0)]],
         ['the config cannot be fetched', null],
     ])('makes no free delivery promise when %s', async (_, delivery) => {
         await renderWithDelivery(delivery);
