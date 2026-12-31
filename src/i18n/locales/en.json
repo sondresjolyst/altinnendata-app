@@ -75,6 +75,14 @@
     "nextImage": "Next image",
     "imageOf": "Image {n} of {total}"
   },
+  "saleInfo": {
+    "shipping": { "strong": "Free shipping, or collection in Lye" },
+    "deliveryTime": { "strong": "Shipping time:", "text": "1 to 3 working days, or 3 to 5 for special requests" },
+    "withdrawal": { "strong": "14-day right of withdrawal", "text": "from the day you receive the machine. You pay the return costs." },
+    "complaints": { "strong": "Complaints under the Consumer Purchases Act:", "text": "at least 2 years, and 5 years for parts intended to last considerably longer" },
+    "tested": { "strong": "Tested before sale" },
+    "terms": "Read the terms"
+  },
   "articles": {
     "title": "Articles",
     "intro": "Tips and explanations about common PC problems, upgrades and choosing a computer.",

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import BuildGallery from '@/components/BuildGallery';
 import VatIncluded from '@/components/VatIncluded';
+import SaleInfo from '@/components/SaleInfo';
 import { Markdown } from '@sjolystinnovation/app-kit/markdown';
 import { coverImageSrc } from '@/services/buildService';
 import BuyButton from '@/components/shop/BuyButton';
@@ -119,6 +120,8 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                         </p>
                     )}
 
+                    {status === 'available' && <SaleInfo locale={locale} delivery={shop?.delivery} />}
+
                     {/* The class name carries its own wording, so it stands on its own rather than behind a label. */}
                     {build.buildClass && (
                         <div className="mt-4">
@@ -149,7 +152,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                     <div className="mt-8 flex flex-wrap gap-3">
                         <Link
                             href={localeHref(locale, `/contact?build=${build.slug}`)}
-                            className="rounded-lg bg-primary text-primary-foreground font-semibold px-6 py-3 hover:brightness-95 transition"
+                            className="rounded-lg border border-gray-900 bg-gray-900 text-white font-semibold px-6 py-3 hover:bg-gray-800 transition"
                         >
                             {status === 'sold' ? dict.builds.askSimilar : dict.builds.askAbout}
                         </Link>

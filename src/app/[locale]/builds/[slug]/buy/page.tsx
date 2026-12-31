@@ -67,7 +67,7 @@ export default async function BuyPage({ params }: { params: Params }) {
                 <h1 className="mt-4 text-3xl font-black text-gray-900 break-words">{fillTemplate(text.checkoutTitle, { title: build.title })}</h1>
                 <BuildSummary build={build} vatIncluded={company.vatRegistered} locale={locale} />
                 <div className="mt-8 space-y-3">
-                    <button type="button" disabled className="rounded-lg border border-gray-900 bg-gray-900 px-6 py-3 font-semibold text-white opacity-50 cursor-not-allowed">
+                    <button type="button" disabled className="rounded-lg border border-dashed border-gray-200 bg-gray-100 px-6 py-3 font-semibold text-gray-600 cursor-not-allowed">
                         {text.buy}
                     </button>
                     <p className="text-sm text-gray-700">{blockedNote}</p>
