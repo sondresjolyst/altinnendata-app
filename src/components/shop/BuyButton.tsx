@@ -47,7 +47,7 @@ export default function BuyButton({ build, mode, hasDelivery, locale }: BuyButto
 
     return (
         <>
-            <button type="button" disabled className={`${BUTTON} border-gray-200 bg-gray-100 text-gray-600 cursor-not-allowed`}>
+            <button type="button" disabled className={`${BUTTON} border-dashed border-gray-200 bg-gray-100 text-gray-600 cursor-not-allowed`}>
                 {text.buy}
             </button>
             {/* order-last with a full basis puts the note on its own line under the row of buttons. */}
