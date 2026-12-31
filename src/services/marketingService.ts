@@ -13,6 +13,7 @@ export interface MarketingConfig {
 export interface MarketingSettings extends MarketingConfig {
     metaCapiTokenSet: boolean;
     tikTokEventsTokenSet: boolean;
+    googleAnalyticsApiSecretSet: boolean;
 }
 
 /**
@@ -24,6 +25,7 @@ export interface MarketingSettingsUpdate {
     googleAnalyticsId: string;
     metaCapiToken?: string;
     tikTokEventsToken?: string;
+    googleAnalyticsApiSecret?: string;
 }
 
 const MarketingService = {

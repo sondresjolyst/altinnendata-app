@@ -19,7 +19,11 @@ const GOOGLE_ANALYTICS_ID = /^G-[A-Z0-9]{4,20}$/;
 /** The API's rule for a server token after trimming: 20 to 512 printable ASCII characters with no spaces. */
 const SERVER_TOKEN = /^[\x21-\x7e]{20,512}$/;
 
-type TokenField = 'metaCapiToken' | 'tikTokEventsToken';
+type TokenField = 'metaCapiToken' | 'tikTokEventsToken' | 'googleAnalyticsApiSecret';
+
+const TOKEN_FIELDS: readonly TokenField[] = ['metaCapiToken', 'tikTokEventsToken', 'googleAnalyticsApiSecret'];
+
+const NO_TOKENS: Record<TokenField, string> = { metaCapiToken: '', tikTokEventsToken: '', googleAnalyticsApiSecret: '' };
 
 interface FieldErrors {
     metaPixelId?: string;
@@ -27,12 +31,14 @@ interface FieldErrors {
     googleAnalyticsId?: string;
     metaCapiToken?: string;
     tikTokEventsToken?: string;
+    googleAnalyticsApiSecret?: string;
 }
 
 const SECONDARY_BUTTON = 'shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-60';
 
 /**
- * The Meta and TikTok Pixel IDs, the Google Analytics ID and the server tokens in the admin settings. A save sends all
+ * The Meta and TikTok Pixel IDs, the Google Analytics ID, the server tokens and the Google Analytics API secret in the
+ * admin settings. A save sends all
  * the IDs, since the API
  * replaces them. A token is sent only when the admin typed one or removes it, and the API never sends one back.
  * Saving purges every page, since the layout reads the IDs.
@@ -45,8 +51,8 @@ export default function MarketingSettingsForm() {
     const [googleAnalyticsId, setGoogleAnalyticsId] = useState('');
     // The IDs as the API last gave them. A token removal sends these, not edits that are not saved yet.
     const [savedIds, setSavedIds] = useState({ metaPixelId: '', tikTokPixelId: '', googleAnalyticsId: '' });
-    const [tokens, setTokens] = useState<Record<TokenField, string>>({ metaCapiToken: '', tikTokEventsToken: '' });
-    const [tokenSet, setTokenSet] = useState<Record<TokenField, boolean>>({ metaCapiToken: false, tikTokEventsToken: false });
+    const [tokens, setTokens] = useState<Record<TokenField, string>>(NO_TOKENS);
+    const [tokenSet, setTokenSet] = useState<Record<TokenField, boolean>>({ metaCapiToken: false, tikTokEventsToken: false, googleAnalyticsApiSecret: false });
     const [confirmRemove, setConfirmRemove] = useState<TokenField | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
@@ -70,7 +76,11 @@ export default function MarketingSettingsForm() {
             tikTokPixelId: settings.tikTokPixelId ?? '',
             googleAnalyticsId: settings.googleAnalyticsId ?? '',
         });
-        setTokenSet({ metaCapiToken: settings.metaCapiTokenSet === true, tikTokEventsToken: settings.tikTokEventsTokenSet === true });
+        setTokenSet({
+            metaCapiToken: settings.metaCapiTokenSet === true,
+            tikTokEventsToken: settings.tikTokEventsTokenSet === true,
+            googleAnalyticsApiSecret: settings.googleAnalyticsApiSecretSet === true,
+        });
     };
 
     useEffect(() => {
@@ -96,19 +106,23 @@ export default function MarketingSettingsForm() {
         // Trimmed but not uppercased, so a lowercase ID shows the error instead of being changed without a word.
         const tikTok = tikTokPixelId.trim();
         const analytics = googleAnalyticsId.trim();
-        const typed: Record<TokenField, string> = { metaCapiToken: tokens.metaCapiToken.trim(), tikTokEventsToken: tokens.tikTokEventsToken.trim() };
+        const typed: Record<TokenField, string> = {
+            metaCapiToken: tokens.metaCapiToken.trim(),
+            tikTokEventsToken: tokens.tikTokEventsToken.trim(),
+            googleAnalyticsApiSecret: tokens.googleAnalyticsApiSecret.trim(),
+        };
         const invalid: FieldErrors = {};
         if (meta !== '' && !PIXEL_ID.test(meta)) invalid.metaPixelId = text.invalid;
         if (tikTok !== '' && !TIKTOK_PIXEL_ID.test(tikTok)) invalid.tikTokPixelId = text.tikTokInvalid;
         if (analytics !== '' && !GOOGLE_ANALYTICS_ID.test(analytics)) invalid.googleAnalyticsId = text.googleAnalyticsInvalid;
-        for (const field of ['metaCapiToken', 'tikTokEventsToken'] as const) {
-            if (typed[field] !== '' && !SERVER_TOKEN.test(typed[field])) invalid[field] = text.tokenInvalid;
+        for (const field of TOKEN_FIELDS) {
+            if (typed[field] !== '' && !SERVER_TOKEN.test(typed[field])) invalid[field] = tokenInvalid(field);
         }
         setErrors(invalid);
         if (Object.keys(invalid).length > 0) return;
 
         const update: MarketingSettingsUpdate = { metaPixelId: meta, tikTokPixelId: tikTok, googleAnalyticsId: analytics };
-        for (const field of ['metaCapiToken', 'tikTokEventsToken'] as const) {
+        for (const field of TOKEN_FIELDS) {
             if (typed[field] !== '') update[field] = typed[field];
         }
 
@@ -119,7 +133,7 @@ export default function MarketingSettingsForm() {
             setTikTokPixelId(saved.tikTokPixelId ?? '');
             setGoogleAnalyticsId(saved.googleAnalyticsId ?? '');
             showStored(saved);
-            setTokens({ metaCapiToken: '', tikTokEventsToken: '' });
+            setTokens(NO_TOKENS);
             setConfirmRemove(null);
             toast.success(text.saved);
         } catch (err) {
@@ -129,6 +143,8 @@ export default function MarketingSettingsForm() {
         }
     };
 
+    const tokenInvalid = (field: TokenField) => (field === 'googleAnalyticsApiSecret' ? text.secretInvalid : text.tokenInvalid);
+
     const showFieldErrors = (err: unknown) => {
         const refused = Object.keys(apiFieldErrors(err) ?? {}).map(key => key.toLowerCase());
         const shown: FieldErrors = {};
@@ -137,6 +153,7 @@ export default function MarketingSettingsForm() {
         if (refused.includes('googleanalyticsid')) shown.googleAnalyticsId = text.googleAnalyticsInvalid;
         if (refused.includes('metacapitoken')) shown.metaCapiToken = text.tokenInvalid;
         if (refused.includes('tiktokeventstoken')) shown.tikTokEventsToken = text.tokenInvalid;
+        if (refused.includes('googleanalyticsapisecret')) shown.googleAnalyticsApiSecret = text.secretInvalid;
         if (Object.keys(shown).length > 0) setErrors(shown);
         else toast.error(text.saveFailed);
     };
@@ -279,6 +296,7 @@ export default function MarketingSettingsForm() {
             <p id="marketing-consent" className="text-xs text-gray-500">{text.consentNote}</p>
             {tokenInput('metaCapiToken', text.metaCapiToken, text.metaCapiTokenHint)}
             {tokenInput('tikTokEventsToken', text.tikTokEventsToken, text.tikTokEventsTokenHint)}
+            {tokenInput('googleAnalyticsApiSecret', text.googleAnalyticsApiSecret, text.googleAnalyticsApiSecretHint)}
             <p id="marketing-server-note" className="text-xs text-gray-500">{text.serverNote}</p>
             <button
                 type="submit"

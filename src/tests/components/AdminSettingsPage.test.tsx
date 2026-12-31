@@ -670,3 +670,84 @@ describe('the server tokens in the marketing section', () => {
         expect(screen.getByLabelText(locale === 'no' ? 'Meta Pixel-ID' : 'Meta Pixel ID')).not.toHaveAttribute('aria-invalid');
     });
 });
+
+describe('the Google Analytics API secret in the marketing section', () => {
+    const SECRET = 'Pv0sAFxDQ_-ECIZMZY5zkw';
+    const IDS = { metaPixelId: '123456789012345', tikTokPixelId: 'C4A1B2C3D4E5F6G7H8I9', googleAnalyticsId: 'G-ABC123DEF4' };
+    const STORED = { ...IDS, metaCapiTokenSet: false, tikTokEventsTokenSet: false, googleAnalyticsApiSecretSet: true };
+
+    beforeEach(() => {
+        marketing.getSettings.mockReset().mockResolvedValue({ ...STORED, googleAnalyticsApiSecretSet: false });
+        marketing.updateSettings.mockReset();
+    });
+
+    const loadedSecret = async (locale: Locale = 'no') => {
+        renderPage(locale);
+        const secret = await screen.findByLabelText(locale === 'no' ? 'Google Analytics API-hemmelighet' : 'Google Analytics API secret');
+        await waitFor(() => expect(secret).toBeEnabled());
+        return secret;
+    };
+
+    it.each([
+        ['no', /^Ikke lagret Lag hemmeligheten i Google Analytics under Administrator, Datastrømmer\. Velg strømmen og deretter Measurement Protocol API secrets\./],
+        ['en', /^Not saved Create the secret in Google Analytics under Admin, Data streams\. Choose the stream, then Measurement Protocol API secrets\./],
+    ] as const)('is an empty password field with its status and hint (%s)', async (locale, description) => {
+        const secret = await loadedSecret(locale);
+
+        expect(secret).toHaveAttribute('type', 'password');
+        expect(secret).toHaveAttribute('autocomplete', 'new-password');
+        expect(secret).toHaveValue('');
+        expect(secret).toHaveAccessibleDescription(expect.stringMatching(description));
+    });
+
+    it('sends a typed secret trimmed, then empties the field and shows it as stored', async () => {
+        marketing.updateSettings.mockResolvedValue(STORED);
+        const secret = await loadedSecret();
+
+        await userEvent.type(secret, `  ${SECRET} `);
+        await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
+
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ ...IDS, googleAnalyticsApiSecret: SECRET }));
+        await waitFor(() => expect(secret).toHaveValue(''));
+        expect(secret).toHaveAccessibleDescription(expect.stringMatching(/^Lagret /));
+        expect(document.body.innerHTML).not.toContain(SECRET);
+    });
+
+    it('removes a stored secret with an empty value after the confirm step', async () => {
+        marketing.getSettings.mockReset().mockResolvedValue(STORED);
+        marketing.updateSettings.mockResolvedValue({ ...STORED, googleAnalyticsApiSecretSet: false });
+        const secret = await loadedSecret();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Fjern Google Analytics API-hemmelighet' }));
+        const confirm = screen.getByRole('group', { name: 'Vil du fjerne Google Analytics API-hemmelighet?' });
+        await userEvent.click(within(confirm).getByRole('button', { name: 'Ja, fjern' }));
+
+        await waitFor(() => expect(marketing.updateSettings).toHaveBeenCalledWith({ ...IDS, googleAnalyticsApiSecret: '' }));
+        await waitFor(() => expect(secret).toHaveAccessibleDescription(expect.stringMatching(/^Ikke lagret /)));
+    });
+
+    it('refuses a short secret before sending it', async () => {
+        const secret = await loadedSecret();
+
+        await userEvent.type(secret, 'short');
+        await userEvent.click(screen.getByRole('button', { name: 'Lagre markedsføring' }));
+
+        expect(secret).toHaveAttribute('aria-invalid', 'true');
+        expect(secret).toHaveAccessibleDescription(expect.stringMatching(/Hemmeligheten må være 20 til 512 tegn uten mellomrom\.$/));
+        expect(marketing.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['no', /Hemmeligheten må være 20 til 512 tegn uten mellomrom\.$/],
+        ['en', /The secret must be 20 to 512 characters with no spaces\.$/],
+    ] as const)('shows the API error on the secret field (%s)', async (locale, message) => {
+        marketing.updateSettings.mockRejectedValueOnce(await refusedPixelId({ googleAnalyticsApiSecret: ['The Google Analytics API secret is not valid.'] }));
+        const secret = await loadedSecret(locale);
+
+        await userEvent.type(secret, SECRET);
+        await userEvent.click(screen.getByRole('button', { name: locale === 'no' ? 'Lagre markedsføring' : 'Save marketing' }));
+
+        await waitFor(() => expect(secret).toHaveAttribute('aria-invalid', 'true'));
+        expect(secret).toHaveAccessibleDescription(expect.stringMatching(message));
+    });
+});

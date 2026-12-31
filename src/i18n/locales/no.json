@@ -566,6 +566,8 @@
       "metaCapiTokenHint": "Lag nøkkelen i Meta Events Manager under Settings, Conversions API. Nøkkelen vises aldri igjen etter at den er lagret.",
       "tikTokEventsToken": "TikTok Events API-tilgangsnøkkel",
       "tikTokEventsTokenHint": "Lag nøkkelen i TikTok Events Manager under Settings, Generate Access Token. Nøkkelen vises aldri igjen etter at den er lagret.",
+      "googleAnalyticsApiSecret": "Google Analytics API-hemmelighet",
+      "googleAnalyticsApiSecretHint": "Lag hemmeligheten i Google Analytics under Administrator, Datastrømmer. Velg strømmen og deretter Measurement Protocol API secrets. Hemmeligheten vises aldri igjen etter at den er lagret.",
       "tokenSet": "Lagret",
       "tokenNotSet": "Ikke lagret",
       "removeToken": "Fjern",
@@ -574,6 +576,7 @@
       "removeTokenYes": "Ja, fjern",
       "removeTokenCancel": "Avbryt",
       "tokenInvalid": "Nøkkelen må være 20 til 512 tegn uten mellomrom.",
+      "secretInvalid": "Hemmeligheten må være 20 til 512 tegn uten mellomrom.",
       "serverNote": "Kjøp sendes fra serveren bare når kjøperen har godtatt markedsføring."
     },
     "stats": "Statistikk",

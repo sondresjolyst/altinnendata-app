@@ -587,7 +587,7 @@ describe('CheckoutForm', () => {
 
     describe('the marketing data for the server Purchase event', () => {
         const PAGE = 'https://www.altinnendata.no/no/builds/gaming-pc/buy?ttclid=E.C.P.click&email=kari%40example.no#betal';
-        const COOKIES = ['_fbp', '_fbc', '_ttp', 'ttclid'];
+        const COOKIES = ['_fbp', '_fbc', '_ttp', 'ttclid', '_ga'];
 
         const setCookies = (cookies: Record<string, string>) => {
             for (const [name, value] of Object.entries(cookies)) document.cookie = `${name}=${value}; path=/`;
@@ -614,9 +614,15 @@ describe('CheckoutForm', () => {
         const noNulls = (value: unknown): boolean =>
             value !== null && (typeof value !== 'object' || Object.values(value as object).every(noNulls));
 
-        it('sends the consent ID, the ad cookies and the page without its query with consent', async () => {
+        it('sends the consent ID, the ad cookies, the Google Analytics client ID and the page without its query with consent', async () => {
             const { consentId } = setConsent({ marketing: true, ...CONSENT_OPTIONS });
-            setCookies({ _fbp: 'fb.1.1700000000000.123456789', _fbc: 'fb.1.1700000000000.IwAR0abc', _ttp: 'ttp-abc_123', ttclid: 'E.C.P.click' });
+            setCookies({
+                _fbp: 'fb.1.1700000000000.123456789',
+                _fbc: 'fb.1.1700000000000.IwAR0abc',
+                _ttp: 'ttp-abc_123',
+                ttclid: 'E.C.P.click',
+                _ga: 'GA1.1.1197596843.1673515099',
+            });
 
             const sent = await checkoutFrom();
 
@@ -627,6 +633,7 @@ describe('CheckoutForm', () => {
                 ttp: 'ttp-abc_123',
                 ttclid: 'E.C.P.click',
                 pageUrl: 'https://www.altinnendata.no/no/builds/gaming-pc/buy',
+                gaClientId: '1197596843.1673515099',
             });
             expect(sent).toMatchObject({ buildSlug: 'gaming-pc', email: 'kari@example.no' });
         }, 15_000);
@@ -649,7 +656,7 @@ describe('CheckoutForm', () => {
             ['the choice was made for an older notice', () => setConsent({ marketing: true, noticeVersion: 'older-notice' })],
         ])('sends no marketing key when %s', async (_, choose) => {
             choose();
-            setCookies({ _fbp: 'fb.1.1700000000000.123456789', _ttp: 'ttp-abc_123' });
+            setCookies({ _fbp: 'fb.1.1700000000000.123456789', _ttp: 'ttp-abc_123', _ga: 'GA1.1.1197596843.1673515099' });
 
             const sent = await checkoutFrom();
 
@@ -702,9 +709,9 @@ describe('CheckoutForm', () => {
             expect(sent.marketing).toEqual({ consentId, fbp: 'fb.1.1700000000000.123456789' });
         }, 15_000);
 
-        it('leaves out a cookie over the limit and keeps the rest', async () => {
+        it('leaves out a cookie over the limit or not in its format, and keeps the rest', async () => {
             const { consentId } = setConsent({ marketing: true, ...CONSENT_OPTIONS });
-            setCookies({ _fbp: 'a'.repeat(257), _ttp: 'ttp-abc_123', ttclid: 'b'.repeat(1001) });
+            setCookies({ _fbp: 'a'.repeat(257), _ttp: 'ttp-abc_123', ttclid: 'b'.repeat(1001), _ga: 'GA1.1.not-a-client-id' });
 
             const sent = await checkoutFrom();
 

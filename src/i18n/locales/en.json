@@ -566,6 +566,8 @@
       "metaCapiTokenHint": "Create the token in Meta Events Manager under Settings, Conversions API. The token is never shown again once it is saved.",
       "tikTokEventsToken": "TikTok Events API access token",
       "tikTokEventsTokenHint": "Create the token in TikTok Events Manager under Settings, Generate Access Token. The token is never shown again once it is saved.",
+      "googleAnalyticsApiSecret": "Google Analytics API secret",
+      "googleAnalyticsApiSecretHint": "Create the secret in Google Analytics under Admin, Data streams. Choose the stream, then Measurement Protocol API secrets. The secret is never shown again once it is saved.",
       "tokenSet": "Saved",
       "tokenNotSet": "Not saved",
       "removeToken": "Remove",
@@ -574,6 +576,7 @@
       "removeTokenYes": "Yes, remove",
       "removeTokenCancel": "Cancel",
       "tokenInvalid": "The token must be 20 to 512 characters with no spaces.",
+      "secretInvalid": "The secret must be 20 to 512 characters with no spaces.",
       "serverNote": "Purchases are sent from the server only when the buyer has accepted marketing."
     },
     "stats": "Statistics",
