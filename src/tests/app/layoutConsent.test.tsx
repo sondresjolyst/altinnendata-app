@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { ConsentBanner, GoogleAnalytics, MetaPixel, TikTokPixel } from '@sjolystinnovation/app-kit/consent';
+import { ConsentBanner } from '@sjolystinnovation/app-kit/consent';
 import LocaleLayout from '@/app/[locale]/layout';
 import Footer from '@/app/[locale]/footer';
+import MarketingTools from '@/components/MarketingTools';
 import { publicGetOptional } from '@/lib/publicApi';
 import { getMarketingConfig } from '@/lib/marketing';
 import no from '@/i18n/locales/no.json';
@@ -57,9 +58,7 @@ describe('the consent banner in the layout', () => {
         const tree = await layout('no');
 
         expect(find(tree, ConsentBanner)).toEqual([]);
-        expect(find(tree, MetaPixel)).toEqual([]);
-        expect(find(tree, TikTokPixel)).toEqual([]);
-        expect(find(tree, GoogleAnalytics)).toEqual([]);
+        expect(find(tree, MarketingTools)).toEqual([]);
         expect(find(tree, Footer).map(f => f.props.consentSettings)).toEqual([false]);
     });
 
@@ -70,72 +69,20 @@ describe('the consent banner in the layout', () => {
         expect(get).toHaveBeenCalledWith('/marketing/config', { tags: ['marketing'] });
     });
 
-    it('renders the banner, the Meta Pixel with its automatic events and the settings link with only a Meta ID', async () => {
-        answer({ metaPixelId: META, tikTokPixelId: null });
+    it.each([
+        ['only a Meta ID', { metaPixelId: META, tikTokPixelId: null }, { metaPixelId: META, tikTokPixelId: null, googleAnalyticsId: null }],
+        ['only a TikTok ID', { metaPixelId: null, tikTokPixelId: TIKTOK }, { metaPixelId: null, tikTokPixelId: TIKTOK, googleAnalyticsId: null }],
+        ['only a Google Analytics ID', { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: GA }, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: GA }],
+        ['all three IDs', { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA }, { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA }],
+        ['an invalid Google Analytics ID', { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: 'G-abc<script>' }, { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: null }],
+        ['an invalid TikTok ID', { metaPixelId: META, tikTokPixelId: 'abc<script>' }, { metaPixelId: META, tikTokPixelId: null, googleAnalyticsId: null }],
+    ])('renders one banner, the marketing tools and the settings link with %s', async (_, config, tools) => {
+        answer(config);
         const tree = await layout('no');
 
         expect(find(tree, ConsentBanner).map(b => b.props)).toEqual([banner('no')]);
-        expect(find(tree, MetaPixel).map(p => p.props)).toEqual([{ noticeVersion: NOTICE, pixelId: META, autoConfig: true }]);
-        expect(find(tree, TikTokPixel)).toEqual([]);
+        expect(find(tree, MarketingTools).map(t => t.props)).toEqual([tools]);
         expect(find(tree, Footer).map(f => f.props.consentSettings)).toEqual([true]);
-    });
-
-    it('renders the banner, the TikTok Pixel and the settings link with only a TikTok ID', async () => {
-        answer({ metaPixelId: null, tikTokPixelId: TIKTOK });
-        const tree = await layout('no');
-
-        expect(find(tree, ConsentBanner).map(b => b.props)).toEqual([banner('no')]);
-        expect(find(tree, MetaPixel)).toEqual([]);
-        expect(find(tree, TikTokPixel).map(p => p.props)).toEqual([{ noticeVersion: NOTICE, pixelId: TIKTOK }]);
-        expect(find(tree, Footer).map(f => f.props.consentSettings)).toEqual([true]);
-    });
-
-    it('renders the banner, Google Analytics and the settings link with only a Google Analytics ID', async () => {
-        answer({ metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: GA });
-        const tree = await layout('no');
-
-        expect(find(tree, ConsentBanner).map(b => b.props)).toEqual([banner('no')]);
-        expect(find(tree, MetaPixel)).toEqual([]);
-        expect(find(tree, TikTokPixel)).toEqual([]);
-        expect(find(tree, GoogleAnalytics).map(g => g.props)).toEqual([{ noticeVersion: NOTICE, measurementId: GA }]);
-        expect(find(tree, Footer).map(f => f.props.consentSettings)).toEqual([true]);
-    });
-
-    it('renders one banner with the pixels and Google Analytics with all three IDs', async () => {
-        answer({ metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA });
-        const tree = await layout('no');
-
-        expect(find(tree, ConsentBanner)).toHaveLength(1);
-        expect(find(tree, MetaPixel).map(p => p.props.pixelId)).toEqual([META]);
-        expect(find(tree, TikTokPixel).map(p => p.props.pixelId)).toEqual([TIKTOK]);
-        expect(find(tree, GoogleAnalytics).map(g => g.props.measurementId)).toEqual([GA]);
-    });
-
-    it('keeps the pixels and drops an invalid Google Analytics ID', async () => {
-        answer({ metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: 'G-abc<script>' });
-        const tree = await layout('no');
-
-        expect(find(tree, ConsentBanner)).toHaveLength(1);
-        expect(find(tree, MetaPixel)).toHaveLength(1);
-        expect(find(tree, GoogleAnalytics)).toEqual([]);
-    });
-
-    it('renders one banner and both pixels with both IDs', async () => {
-        answer({ metaPixelId: META, tikTokPixelId: TIKTOK });
-        const tree = await layout('no');
-
-        expect(find(tree, ConsentBanner)).toHaveLength(1);
-        expect(find(tree, MetaPixel).map(p => p.props.pixelId)).toEqual([META]);
-        expect(find(tree, TikTokPixel).map(p => p.props.pixelId)).toEqual([TIKTOK]);
-    });
-
-    it('keeps the Meta Pixel and drops an invalid TikTok ID', async () => {
-        answer({ metaPixelId: META, tikTokPixelId: 'abc<script>' });
-        const tree = await layout('no');
-
-        expect(find(tree, ConsentBanner)).toHaveLength(1);
-        expect(find(tree, MetaPixel)).toHaveLength(1);
-        expect(find(tree, TikTokPixel)).toEqual([]);
     });
 
     it('renders the English banner on the English site', async () => {
