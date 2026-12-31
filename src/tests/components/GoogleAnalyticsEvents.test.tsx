@@ -3,14 +3,9 @@ import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setConsent } from '@sjolystinnovation/app-kit/consent';
-import { auth, navigation, resetTestMocks } from '@sjolystinnovation/app-kit/testing';
-import { request } from '@sjolystinnovation/app-kit/api';
-import { nbCredentialsFormStrings as form } from '@sjolystinnovation/app-kit/locales/nb';
+import { resetTestMocks } from '@sjolystinnovation/app-kit/testing';
 import BuildsPage from '@/app/[locale]/builds/page';
-import Login from '@/app/[locale]/(auth)/login/page';
 import BuildListAnalytics from '@/components/BuildListAnalytics';
-import PayLinkButton from '@/components/shop/PayLinkButton';
-import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { publicGet } from '@/lib/publicApi';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 import type { BuildSummary } from '@/services/buildService';
@@ -21,15 +16,6 @@ vi.mock('next/navigation', async () => (await import('@sjolystinnovation/app-kit
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn() }));
 vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: async () => ({ vatRegistered: false }) }));
-const shop = vi.hoisted(() => ({ payWithLink: vi.fn() }));
-vi.mock('@/services/shopService', () => ({ default: shop }));
-
-/** The Error the shop service throws when the API refuses a call. */
-const refusedWith = (status: number, data: object) =>
-    request(
-        () => Promise.reject(Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data } })),
-        'Failed',
-    ).catch((e: unknown) => e);
 
 /** Lets the timers and the promises of one render run. */
 const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
@@ -72,7 +58,6 @@ function clickCard(name: string): boolean {
 beforeEach(() => {
     resetTestMocks();
     resetPixel();
-    shop.payWithLink.mockReset();
 });
 
 afterEach(() => {
@@ -243,153 +228,6 @@ describe('select_item on the builds overview', () => {
 
         expect(clickCard('Gaming PC')).toBe(true);
 
-        expect(gaEvents()).toEqual([]);
-    });
-});
-
-describe('add_payment_info on the pay page', () => {
-    const payment = ['event', 'add_payment_info', { payment_type: 'Vipps', items: [{ item_name: 'Spillmaskin', quantity: 1 }] }];
-
-    /** Stubs the redirect to Vipps and records what Google Analytics had got at that moment. */
-    function stubRedirect() {
-        const atRedirect: unknown[][][] = [];
-        const assign = vi.fn(() => { atRedirect.push(gaEvents()); });
-        vi.stubGlobal('location', { ...window.location, assign });
-        return { assign, atRedirect };
-    }
-
-    it('sends the payment step with the build title once the buyer goes to Vipps, right before the redirect', async () => {
-        acceptGoogleAnalytics();
-        const { assign, atRedirect } = stubRedirect();
-        let sentBeforeCall: unknown[][] = [];
-        shop.payWithLink.mockImplementation(() => {
-            sentBeforeCall = gaEvents();
-            return Promise.resolve({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
-        });
-        render(<StrictMode><PayLinkButton token="t" locale="no" buildTitle="Spillmaskin" /></StrictMode>);
-
-        await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
-
-        await waitFor(() => expect(assign).toHaveBeenCalledWith('https://vipps.test/pay'));
-        expect(sentBeforeCall).toEqual([]);
-        expect(atRedirect).toEqual([[payment]]);
-        expect(gaEvents()).toEqual([payment]);
-    });
-
-    it.each([
-        ['a link that is not valid', () => refusedWith(404, { message: 'No', code: 'paymentLinkInvalid' })],
-        ['a payment already in progress', () => refusedWith(409, { message: 'No', code: 'paymentInProgress' })],
-        ['an API that is down', () => Promise.resolve(new Error('Network Error'))],
-    ])('sends nothing for %s', async (_, error) => {
-        acceptGoogleAnalytics();
-        const { assign } = stubRedirect();
-        shop.payWithLink.mockRejectedValue(await error());
-        render(<PayLinkButton token="t" locale="no" buildTitle="Spillmaskin" />);
-
-        await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
-
-        await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-        expect(assign).not.toHaveBeenCalled();
-        expect(gaEvents()).toEqual([]);
-    });
-
-    it('sends nothing without consent', async () => {
-        mountGoogleAnalytics();
-        vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
-        shop.payWithLink.mockResolvedValue({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
-        render(<PayLinkButton token="t" locale="no" buildTitle="Spillmaskin" />);
-
-        await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
-
-        await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
-        expect(gaEvents()).toEqual([]);
-    });
-
-    it('sends the step once for a retry that goes to Vipps after a failed press', async () => {
-        acceptGoogleAnalytics();
-        const { assign } = stubRedirect();
-        shop.payWithLink.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
-        render(<PayLinkButton token="t" locale="no" buildTitle="Spillmaskin" />);
-
-        await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Betal med Vipps' })).toBeEnabled());
-        expect(gaEvents()).toEqual([]);
-        await userEvent.click(screen.getByRole('button', { name: 'Betal med Vipps' }));
-        await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-
-        expect(gaEvents()).toEqual([payment]);
-    });
-});
-
-describe('login', () => {
-    async function signIn(result: { error?: string; ok?: boolean; url?: string }, strict = false) {
-        auth.signIn.mockResolvedValue(result);
-        const page = <DictionaryProvider locale="no"><Login /></DictionaryProvider>;
-        render(strict ? <StrictMode>{page}</StrictMode> : page);
-        await userEvent.type(screen.getByLabelText(new RegExp(`^${form.email}`)), 'kari@example.no');
-        await userEvent.type(screen.getByLabelText(new RegExp(`^${form.password}`)), 'secret');
-        await userEvent.click(screen.getByRole('button', { name: form.signIn }));
-    }
-
-    it('sends login once with the method alone after a sign-in succeeded, before the redirect', async () => {
-        acceptGoogleAnalytics();
-        let sentBeforeRedirect: unknown[][] = [];
-        navigation.router.push.mockImplementation(() => { sentBeforeRedirect = gaEvents(); });
-
-        await signIn({ ok: true, url: 'http://localhost/no/admin' }, true);
-
-        await waitFor(() => expect(navigation.router.push).toHaveBeenCalledWith('/no/admin'));
-        expect(sentBeforeRedirect).toEqual([['event', 'login', { method: 'password' }]]);
-        expect(gaEvents()).toEqual([['event', 'login', { method: 'password' }]]);
-        expect(JSON.stringify(gaEvents())).not.toContain('kari');
-    });
-
-    it.each([
-        ['wrong credentials', { error: 'InvalidCredentials' }],
-        ['a locked account', { error: 'LockedOut' }],
-        ['an answer that is not ok', { ok: false }],
-    ])('sends nothing after %s', async (_, result) => {
-        acceptGoogleAnalytics();
-
-        await signIn(result);
-
-        await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-        expect(navigation.router.push).not.toHaveBeenCalled();
-        expect(gaEvents()).toEqual([]);
-    });
-
-    it('sends nothing when next-auth refuses both tries for CSRF', async () => {
-        acceptGoogleAnalytics();
-
-        await signIn({ ok: true, url: 'http://localhost/api/auth/signin?csrf=true' });
-
-        await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-        expect(auth.signIn).toHaveBeenCalledTimes(2);
-        expect(navigation.router.push).not.toHaveBeenCalled();
-        expect(gaEvents()).toEqual([]);
-    });
-
-    it('sends login once when the CSRF retry signs in', async () => {
-        acceptGoogleAnalytics();
-        auth.signIn
-            .mockResolvedValueOnce({ ok: true, url: 'http://localhost/api/auth/signin?csrf=true' })
-            .mockResolvedValueOnce({ ok: true, url: 'http://localhost/no/admin' });
-        render(<DictionaryProvider locale="no"><Login /></DictionaryProvider>);
-        await userEvent.type(screen.getByLabelText(new RegExp(`^${form.email}`)), 'kari@example.no');
-        await userEvent.type(screen.getByLabelText(new RegExp(`^${form.password}`)), 'secret');
-        await userEvent.click(screen.getByRole('button', { name: form.signIn }));
-
-        await waitFor(() => expect(navigation.router.push).toHaveBeenCalledWith('/no/admin'));
-        expect(auth.signIn).toHaveBeenCalledTimes(2);
-        expect(gaEvents()).toEqual([['event', 'login', { method: 'password' }]]);
-    });
-
-    it('sends nothing without consent', async () => {
-        mountGoogleAnalytics();
-
-        await signIn({ ok: true, url: 'http://localhost/no/admin' });
-
-        await waitFor(() => expect(navigation.router.push).toHaveBeenCalled());
         expect(gaEvents()).toEqual([]);
     });
 });

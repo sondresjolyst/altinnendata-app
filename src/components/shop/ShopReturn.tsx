@@ -7,10 +7,7 @@ import { localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatOre } from '@/lib/format';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
-import { useConsent } from '@sjolystinnovation/app-kit/consent';
-import { trackPurchaseOnce } from '@/lib/pixelEvents';
 import { cleanOrderAddress, entryOrderToken, queryToken, syncRouter } from '@/lib/orderLinks';
-import { CONSENT_OPTIONS } from '@/lib/consent';
 import { checkBuildPages } from '@/lib/buildPagesCheck';
 import ShopService, { type OrderStatusInfo } from '@/services/shopService';
 
@@ -86,17 +83,6 @@ export default function ShopReturn({ locale }: { locale: Locale }) {
         checkedBuild.current = answer.token;
         checkBuildPages(slug);
     }, [answer]);
-    const { marketing } = useConsent(CONSENT_OPTIONS);
-
-    // A Purchase to each marketing pixel once the payment is reserved or taken, once per order and pixel in this browser.
-    // A pixel that could not send yet is tried again the next time this effect runs.
-    useEffect(() => {
-        if (!marketing || !order || (order.status !== 'Reserved' && order.status !== 'Paid')) return;
-        // The layout's pixels load in effects of the same commit, which run after this one.
-        const timer = setTimeout(() => trackPurchaseOnce(order), 0);
-        return () => clearTimeout(timer);
-    }, [marketing, order]);
-
     let state: PaymentReturnState;
     if (!token) state = read ? 'failed' : 'pending';
     else if (token !== polled || loadFailed || !answer) state = 'pending';
