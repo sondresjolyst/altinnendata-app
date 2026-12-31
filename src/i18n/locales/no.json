@@ -116,6 +116,15 @@
       "15000-25000": "15 000 - 25 000 kr",
       "25000+": "25 000+ kr"
     },
+    "referralSource": "Hvor hørte du om oss?",
+    "referralSourcePlaceholder": "Velg et svar",
+    "referralSources": {
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "google": "Google-søk",
+      "friends": "Venner eller familie",
+      "other": "Annet"
+    },
     "build": "Gjelder datamaskin",
     "message": "Melding",
     "messagePlaceholder": "Noe spesifikt vi bør vite?",
@@ -948,6 +957,7 @@
         "phone": "Telefon",
         "useCase": "Bruksområde",
         "budget": "Budsjett",
+        "referralSource": "Hørte om oss",
         "build": "Datamaskin",
         "message": "Melding",
         "status": "Status",

@@ -39,6 +39,11 @@ describe('contactSchema', () => {
         const result = contactSchema.safeParse({ ...valid, budgetNok: '1-2' });
         expect(result.success).toBe(false);
     });
+
+    it('rejects a referral source outside the five answers', () => {
+        const result = contactSchema.safeParse({ ...valid, referralSource: 'tiktok' });
+        expect(result.success).toBe(false);
+    });
 });
 
 describe('issueMessage', () => {

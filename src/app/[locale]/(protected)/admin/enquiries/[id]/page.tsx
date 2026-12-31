@@ -21,6 +21,12 @@ const PRIMARY = 'bg-gray-900 text-white hover:bg-gray-800';
 const SECONDARY = 'border border-gray-300 text-gray-900 hover:bg-gray-50';
 const SELECT = 'mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 disabled:opacity-50';
 
+// A code this app does not know yet still shows, so an answer added to the API first is never hidden.
+function referralLabel(code: string | null, labels: Record<string, string>): string | null {
+    if (!code) return null;
+    return Object.hasOwn(labels, code) ? labels[code]! : code;
+}
+
 export default function AdminEnquiryPage({ params }: { params: Promise<{ id: string }> }) {
     const { id: rawId } = use(params);
     const id = Number(rawId);
@@ -120,6 +126,7 @@ export default function AdminEnquiryPage({ params }: { params: Promise<{ id: str
         [detail.phone, enquiry.phone],
         [detail.useCase, enquiry.useCase],
         [detail.budget, enquiry.budgetNok],
+        [detail.referralSource, referralLabel(enquiry.referralSource, dict.contact.referralSources)],
         [
             detail.build,
             enquiry.buildTitle && (

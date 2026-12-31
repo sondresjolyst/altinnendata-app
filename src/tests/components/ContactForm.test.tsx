@@ -68,6 +68,35 @@ describe('ContactForm', () => {
     });
 });
 
+describe('ContactForm referral source', () => {
+    const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(screen.getByLabelText(/^Navn/), 'Kari Nordmann');
+        await user.type(screen.getByLabelText(/^E-post/), 'kari@example.no');
+        await user.type(screen.getByLabelText(/^Melding/), 'Hei');
+    };
+
+    it('sends the chosen answer with the enquiry', async () => {
+        const user = userEvent.setup();
+        renderForm('no');
+
+        await fill(user);
+        await user.selectOptions(screen.getByLabelText('Hvor hørte du om oss?'), 'Instagram');
+        await user.click(screen.getByRole('button', { name: 'Send' }));
+
+        await waitFor(() => expect(service.send).toHaveBeenCalledWith(expect.objectContaining({ referralSource: 'instagram' })));
+    });
+
+    it('sends the enquiry without an answer', async () => {
+        const user = userEvent.setup();
+        renderForm('no');
+
+        await fill(user);
+        await user.click(screen.getByRole('button', { name: 'Send' }));
+
+        await waitFor(() => expect(service.send).toHaveBeenCalledWith(expect.objectContaining({ referralSource: null })));
+    });
+});
+
 describe('ContactForm pixel events', () => {
     type User = ReturnType<typeof userEvent.setup>;
 
