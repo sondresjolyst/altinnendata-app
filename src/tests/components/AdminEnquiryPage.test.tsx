@@ -91,6 +91,14 @@ describe('the admin enquiry page', () => {
         expect(term.nextElementSibling).toHaveTextContent(answer);
     });
 
+    it('shows a referral code this app does not know as it is', async () => {
+        service.get.mockResolvedValue(enquiry({ referralSource: 'tiktok' }));
+        renderPage();
+
+        const term = await screen.findByText('Hørte om oss');
+        expect(term.nextElementSibling).toHaveTextContent('tiktok');
+    });
+
     it('leaves out the referral row when the customer gave no answer', async () => {
         service.get.mockResolvedValue(enquiry({ referralSource: null }));
         renderPage();
