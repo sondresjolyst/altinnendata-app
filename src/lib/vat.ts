@@ -3,6 +3,11 @@ import type { Locale } from '@/i18n/config';
 /** The Norwegian standard VAT rate in basis points: 2500 is 25 %. */
 export const VAT_RATE_BASIS_POINTS = 2500;
 
+/** The VAT rate of a new order: the standard rate while the business is VAT registered, otherwise none, as the API sets it. */
+export function vatRateFor(vatRegistered: boolean): number {
+    return vatRegistered ? VAT_RATE_BASIS_POINTS : 0;
+}
+
 /**
  * The VAT part of an amount that includes VAT, rounded to whole øre with halves away from zero.
  * This is the API's formula, so the shop shows the VAT the order will get.

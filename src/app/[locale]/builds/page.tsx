@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import BuildCard from '@/components/BuildCard';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import BuildListAnalytics from '@/components/BuildListAnalytics';
+import { vatRateFor } from '@/lib/vat';
 import { Availability, BuildSummary } from '@/services/buildService';
 import { publicGet } from '@/lib/publicApi';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
@@ -62,7 +63,7 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
             {builds.length === 0 ? (
                 <p className="mt-10 text-gray-500">{dict.builds.empty}</p>
             ) : (
-                <BuildListAnalytics builds={shown}>
+                <BuildListAnalytics builds={shown} vatBasisPoints={vatRateFor(company.vatRegistered)}>
                 {GROUPS.map(group => {
                     const inGroup = builds.filter(build => build.availability === group.key);
                     if (inGroup.length === 0) return null;

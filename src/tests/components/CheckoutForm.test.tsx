@@ -283,6 +283,26 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
+    it('sends begin_checkout and add_payment_info without VAT when the business is VAT registered', async () => {
+        resetPixel();
+        acceptGoogleAnalytics();
+        const user = userEvent.setup();
+        vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
+        service.checkout.mockResolvedValueOnce({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
+        renderForm('AdminsOnly', true);
+
+        await submitShipping(user);
+
+        // 9 990 kr with 25 % VAT is 7 992 kr without it.
+        const item = { item_id: 'gaming-pc', item_name: 'Gaming PC', price: 7992, quantity: 1 };
+        await waitFor(() => expect(gaEvents()).toEqual([
+            ['event', 'begin_checkout', { currency: 'NOK', value: 7992, items: [item] }],
+            ['event', 'add_payment_info', { currency: 'NOK', value: 7992, payment_type: 'Vipps', items: [item] }],
+        ]));
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
     it.each([
         ['changed terms', () => refused(409, { message: 'x', code: 'termsChanged' })],
         ['a field error', () => refused(400, { errors: { Phone: ['Use a Norwegian mobile number.'] } })],
@@ -587,7 +607,7 @@ describe('CheckoutForm', () => {
 
     describe('the marketing data for the server Purchase event', () => {
         const PAGE = 'https://www.altinnendata.no/no/builds/gaming-pc/buy?ttclid=E.C.P.click&email=kari%40example.no#betal';
-        const COOKIES = ['_fbp', '_fbc', '_ttp', 'ttclid'];
+        const COOKIES = ['_fbp', '_fbc', '_ttp', 'ttclid', '_ga'];
 
         const setCookies = (cookies: Record<string, string>) => {
             for (const [name, value] of Object.entries(cookies)) document.cookie = `${name}=${value}; path=/`;
@@ -614,9 +634,15 @@ describe('CheckoutForm', () => {
         const noNulls = (value: unknown): boolean =>
             value !== null && (typeof value !== 'object' || Object.values(value as object).every(noNulls));
 
-        it('sends the consent ID, the ad cookies and the page without its query with consent', async () => {
+        it('sends the consent ID, the ad cookies, the Google Analytics client ID and the page without its query with consent', async () => {
             const { consentId } = setConsent({ marketing: true, ...CONSENT_OPTIONS });
-            setCookies({ _fbp: 'fb.1.1700000000000.123456789', _fbc: 'fb.1.1700000000000.IwAR0abc', _ttp: 'ttp-abc_123', ttclid: 'E.C.P.click' });
+            setCookies({
+                _fbp: 'fb.1.1700000000000.123456789',
+                _fbc: 'fb.1.1700000000000.IwAR0abc',
+                _ttp: 'ttp-abc_123',
+                ttclid: 'E.C.P.click',
+                _ga: 'GA1.1.1197596843.1673515099',
+            });
 
             const sent = await checkoutFrom();
 
@@ -627,6 +653,7 @@ describe('CheckoutForm', () => {
                 ttp: 'ttp-abc_123',
                 ttclid: 'E.C.P.click',
                 pageUrl: 'https://www.altinnendata.no/no/builds/gaming-pc/buy',
+                gaClientId: '1197596843.1673515099',
             });
             expect(sent).toMatchObject({ buildSlug: 'gaming-pc', email: 'kari@example.no' });
         }, 15_000);
@@ -649,7 +676,7 @@ describe('CheckoutForm', () => {
             ['the choice was made for an older notice', () => setConsent({ marketing: true, noticeVersion: 'older-notice' })],
         ])('sends no marketing key when %s', async (_, choose) => {
             choose();
-            setCookies({ _fbp: 'fb.1.1700000000000.123456789', _ttp: 'ttp-abc_123' });
+            setCookies({ _fbp: 'fb.1.1700000000000.123456789', _ttp: 'ttp-abc_123', _ga: 'GA1.1.1197596843.1673515099' });
 
             const sent = await checkoutFrom();
 
@@ -702,9 +729,9 @@ describe('CheckoutForm', () => {
             expect(sent.marketing).toEqual({ consentId, fbp: 'fb.1.1700000000000.123456789' });
         }, 15_000);
 
-        it('leaves out a cookie over the limit and keeps the rest', async () => {
+        it('leaves out a cookie over the limit or not in its format, and keeps the rest', async () => {
             const { consentId } = setConsent({ marketing: true, ...CONSENT_OPTIONS });
-            setCookies({ _fbp: 'a'.repeat(257), _ttp: 'ttp-abc_123', ttclid: 'b'.repeat(1001) });
+            setCookies({ _fbp: 'a'.repeat(257), _ttp: 'ttp-abc_123', ttclid: 'b'.repeat(1001), _ga: 'GA1.1.not-a-client-id' });
 
             const sent = await checkoutFrom();
 

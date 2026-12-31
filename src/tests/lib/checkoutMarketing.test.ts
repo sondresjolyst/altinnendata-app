@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { adToken, checkoutPageUrl } from '@/lib/checkoutMarketing';
+import { adToken, checkoutPageUrl, gaClientId } from '@/lib/checkoutMarketing';
 
 describe('adToken', () => {
     it('keeps printable ASCII up to the limit', () => {
@@ -44,5 +44,23 @@ describe('checkoutPageUrl', () => {
         const base = 'https://www.altinnendata.no/';
         expect(checkoutPageUrl(base + 'a'.repeat(2048 - base.length))).toHaveLength(2048);
         expect(checkoutPageUrl(base + 'a'.repeat(2049 - base.length))).toBeUndefined();
+    });
+});
+
+describe('gaClientId', () => {
+    it('takes the last two numbers of the _ga cookie', () => {
+        expect(gaClientId('GA1.1.1197596843.1673515099')).toBe('1197596843.1673515099');
+        expect(gaClientId('GA1.2.1197596843.1673515099')).toBe('1197596843.1673515099');
+    });
+
+    it.each([
+        ['missing', undefined],
+        ['only the client ID', '1197596843.1673515099'],
+        ['another version', 'GA2.1.1197596843.1673515099'],
+        ['one number short', 'GA1.1.1197596843'],
+        ['a part that is not a number', 'GA1.1.abc.1673515099'],
+        ['a part over 20 digits', `GA1.1.${'1'.repeat(21)}.1673515099`],
+    ])('gives nothing for a cookie that is %s', (_, cookie) => {
+        expect(gaClientId(cookie)).toBeUndefined();
     });
 });

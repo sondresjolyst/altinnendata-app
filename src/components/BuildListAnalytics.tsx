@@ -13,9 +13,9 @@ const TRIES = 40;
  * The builds overview's Google Analytics events around its cards. It sends view_item_list once per mount, as soon as
  * the visitor has accepted and Google Analytics runs, and select_item when a card is opened, by a click, Enter, a
  * modifier click or a middle-click. Each card is a link with `data-build-slug`. The events do not hold up the link.
- * `builds` is the order shown.
+ * `builds` is the order shown, and `vatBasisPoints` the VAT rate in their prices.
  */
-export default function BuildListAnalytics({ builds, children }: { builds: readonly ListedBuild[]; children: ReactNode }) {
+export default function BuildListAnalytics({ builds, vatBasisPoints, children }: { builds: readonly ListedBuild[]; vatBasisPoints: number; children: ReactNode }) {
     const { marketing } = useConsent(CONSENT_OPTIONS);
     // A ref outlives a rerender and StrictMode's second effect run, so the list is sent once for this mount.
     const sent = useRef(false);
@@ -28,16 +28,16 @@ export default function BuildListAnalytics({ builds, children }: { builds: reado
         let tries = 0;
         let timer = setTimeout(function attempt() {
             if (sent.current) return;
-            if (trackBuildList(builds)) sent.current = true;
+            if (trackBuildList(builds, vatBasisPoints)) sent.current = true;
             else if (++tries < TRIES) timer = setTimeout(attempt, RETRY_MS);
         }, 0);
         return () => clearTimeout(timer);
-    }, [marketing, builds]);
+    }, [marketing, builds, vatBasisPoints]);
 
     const select = (target: EventTarget) => {
         const slug = (target as Element).closest('a[data-build-slug]')?.getAttribute('data-build-slug');
         const index = builds.findIndex(build => build.slug === slug);
-        if (index >= 0) trackBuildSelect(builds[index]!, index);
+        if (index >= 0) trackBuildSelect(builds[index]!, index, vatBasisPoints);
     };
 
     return (
