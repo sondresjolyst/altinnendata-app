@@ -3,13 +3,19 @@ import type { ComponentType, SVGProps } from 'react';
 import { ArrowUturnLeftIcon, CheckCircleIcon, ClockIcon, ShieldCheckIcon, TruckIcon } from '@heroicons/react/24/outline';
 import { localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
+import type { DeliveryMethod, PublicDeliveryOption } from '@/services/shopService';
 
-type Row = { strong: string; text?: string };
+type Row = [ComponentType<SVGProps<SVGSVGElement>>, { strong: string; text?: string }];
 
-export default function SaleInfo({ locale }: { locale: Locale }) {
+const offersFree = (delivery: PublicDeliveryOption[], method: DeliveryMethod) =>
+    delivery.some(option => option.method === method && option.priceNok === 0);
+
+export default function SaleInfo({ locale, delivery }: { locale: Locale; delivery: PublicDeliveryOption[] | undefined }) {
     const text = getDictionary(locale).saleInfo;
-    const rows: [ComponentType<SVGProps<SVGSVGElement>>, Row][] = [
-        [TruckIcon, text.shipping],
+    const freeShippingAndPickup = !!delivery && offersFree(delivery, 'Shipping') && offersFree(delivery, 'Pickup');
+    const shipping: Row[] = freeShippingAndPickup ? [[TruckIcon, text.shipping]] : [];
+    const rows: Row[] = [
+        ...shipping,
         [ClockIcon, text.deliveryTime],
         [ArrowUturnLeftIcon, text.withdrawal],
         [ShieldCheckIcon, text.complaints],

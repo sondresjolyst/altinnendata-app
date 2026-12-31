@@ -215,26 +215,51 @@ describe('build page FAQ link', () => {
 });
 
 describe('build page sale info', () => {
+    const option = (method: string, priceNok: number) => ({ method, priceNok, label: method, description: null, maxDistanceKm: null });
+
     const renderWith = async (availability: BuildDetail['availability'], locale = 'no') => {
         vi.mocked(publicGet).mockResolvedValue({ ...build([]), priceNok: 9990, availability });
         render(await BuildPage({ params: Promise.resolve({ locale, slug: 'gaming-pc' }) }));
     };
 
+    const renderWithDelivery = async (delivery: ReturnType<typeof option>[] | null) => {
+        vi.mocked(publicGetOptional).mockImplementation(async (path: string) =>
+            path.startsWith('/shop/config') && delivery ? { buyButton: 'Everyone', delivery } : null);
+        await renderWith('Available');
+    };
+
     it.each([
-        ['no', 'Les vilkårene', '/no/terms'],
-        ['en', 'Read the terms', '/en/terms'],
-    ])('shows delivery and consumer rights with a link to the %s terms on a build for sale', async (locale, name, href) => {
+        ['no', '14 dagers angrerett', 'Les vilkårene', '/no/terms'],
+        ['en', '14-day right of withdrawal', 'Read the terms', '/en/terms'],
+    ])('shows consumer rights with a link to the %s terms on a build for sale', async (locale, row, name, href) => {
         await renderWith('Available', locale);
 
-        expect(screen.getAllByRole('listitem')).toHaveLength(5);
+        expect(screen.getByText(row)).toBeInTheDocument();
         expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     });
 
     it.each(['Reserved', 'Sold'] as const)('leaves it out on a %s build, which cannot be bought', async availability => {
         await renderWith(availability);
 
-        expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+        expect(screen.queryByText('14 dagers angrerett')).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Les vilkårene' })).not.toBeInTheDocument();
+    });
+
+    it('promises free shipping and pickup when the shop offers both for free', async () => {
+        await renderWithDelivery([option('Shipping', 0), option('Pickup', 0), option('HomeDelivery', 500)]);
+
+        expect(screen.getByText('Gratis sending eller henting på Lye')).toBeInTheDocument();
+    });
+
+    it.each([
+        ['shipping has a price', [option('Shipping', 199), option('Pickup', 0)]],
+        ['the shop does not ship', [option('Pickup', 0), option('HomeDelivery', 0)]],
+        ['the config cannot be fetched', null],
+    ])('makes no free delivery promise when %s', async (_, delivery) => {
+        await renderWithDelivery(delivery);
+
+        expect(screen.queryByText('Gratis sending eller henting på Lye')).not.toBeInTheDocument();
+        expect(screen.getByText('14 dagers angrerett')).toBeInTheDocument();
     });
 });
 

@@ -119,7 +119,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                         </p>
                     )}
 
-                    {status === 'available' && <SaleInfo locale={locale} />}
+                    {status === 'available' && <SaleInfo locale={locale} delivery={shop?.delivery} />}
 
                     {/* The class name carries its own wording, so it stands on its own rather than behind a label. */}
                     {build.buildClass && (
