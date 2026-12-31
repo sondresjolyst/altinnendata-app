@@ -283,6 +283,26 @@ describe('CheckoutForm', () => {
         resetPixel();
     }, 15_000);
 
+    it('sends begin_checkout and add_payment_info without VAT when the business is VAT registered', async () => {
+        resetPixel();
+        acceptGoogleAnalytics();
+        const user = userEvent.setup();
+        vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
+        service.checkout.mockResolvedValueOnce({ redirectUrl: 'https://vipps.test/pay', token: 'abc' });
+        renderForm('AdminsOnly', true);
+
+        await submitShipping(user);
+
+        // 9 990 kr with 25 % VAT is 7 992 kr without it.
+        const item = { item_id: 'gaming-pc', item_name: 'Gaming PC', price: 7992, quantity: 1 };
+        await waitFor(() => expect(gaEvents()).toEqual([
+            ['event', 'begin_checkout', { currency: 'NOK', value: 7992, items: [item] }],
+            ['event', 'add_payment_info', { currency: 'NOK', value: 7992, payment_type: 'Vipps', items: [item] }],
+        ]));
+        vi.unstubAllGlobals();
+        resetPixel();
+    }, 15_000);
+
     it.each([
         ['changed terms', () => refused(409, { message: 'x', code: 'termsChanged' })],
         ['a field error', () => refused(400, { errors: { Phone: ['Use a Norwegian mobile number.'] } })],

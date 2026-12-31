@@ -8,6 +8,7 @@ import { Markdown } from '@sjolystinnovation/app-kit/markdown';
 import { coverImageSrc } from '@/services/buildService';
 import BuyButton from '@/components/shop/BuyButton';
 import ViewContentPixel from '@/components/shop/ViewContentPixel';
+import { vatRateFor } from '@/lib/vat';
 import BuildPagesCheck from '@/components/BuildPagesCheck';
 import type { ShopConfig } from '@/services/shopService';
 import { publicGetOptional } from '@/lib/publicApi';
@@ -83,7 +84,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                     { name: build.title },
                 ], pageUrl),
             ]} />
-            <ViewContentPixel slug={build.slug} priceNok={build.priceNok} title={build.title} />
+            <ViewContentPixel slug={build.slug} priceNok={build.priceNok} vatBasisPoints={vatRateFor(company.vatRegistered)} title={build.title} />
             <BuildPagesCheck slug={build.slug} />
             <Link href={localeHref(locale, '/builds')} className="text-sm font-semibold text-gray-500 hover:text-gray-900">
                 ← {dict.builds.title}

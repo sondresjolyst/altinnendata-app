@@ -7,6 +7,7 @@ import { resetTestMocks } from '@sjolystinnovation/app-kit/testing';
 import BuildsPage from '@/app/[locale]/builds/page';
 import BuildListAnalytics from '@/components/BuildListAnalytics';
 import { publicGet } from '@/lib/publicApi';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 import type { BuildSummary } from '@/services/buildService';
 import { acceptGoogleAnalytics, gaEvents, mountGoogleAnalytics, resetPixel } from '../pixel';
@@ -15,7 +16,7 @@ vi.mock('next-auth/react', async () => (await import('@sjolystinnovation/app-kit
 vi.mock('next/navigation', async () => (await import('@sjolystinnovation/app-kit/testing')).nextNavigationMock());
 vi.mock('sonner', async () => (await import('@sjolystinnovation/app-kit/testing')).toastMock());
 vi.mock('@/lib/publicApi', () => ({ publicGet: vi.fn() }));
-vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: async () => ({ vatRegistered: false }) }));
+vi.mock('@/lib/companyInfo', () => ({ getCompanyInfo: vi.fn(async () => ({ vatRegistered: false })) }));
 
 /** Lets the timers and the promises of one render run. */
 const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
@@ -126,10 +127,10 @@ describe('view_item_list on the builds overview', () => {
         acceptGoogleAnalytics();
         const items = [{ slug: 'gaming-pc', title: 'Gaming PC', priceNok: 12990 }];
 
-        const first = render(<BuildListAnalytics builds={items}><p>list</p></BuildListAnalytics>);
+        const first = render(<BuildListAnalytics builds={items} vatBasisPoints={0}><p>list</p></BuildListAnalytics>);
         await tick();
         first.unmount();
-        render(<BuildListAnalytics builds={items}><p>list</p></BuildListAnalytics>);
+        render(<BuildListAnalytics builds={items} vatBasisPoints={0}><p>list</p></BuildListAnalytics>);
         await tick();
 
         expect(gaEvents().map(event => event[1])).toEqual(['view_item_list', 'view_item_list']);
@@ -229,5 +230,26 @@ describe('select_item on the builds overview', () => {
         expect(clickCard('Gaming PC')).toBe(true);
 
         expect(gaEvents()).toEqual([]);
+    });
+});
+
+describe('VAT in the builds overview events', () => {
+    it('sends the list and the clicked build with prices without VAT when the business is VAT registered', async () => {
+        acceptGoogleAnalytics();
+        vi.mocked(getCompanyInfo).mockResolvedValueOnce({ vatRegistered: true } as Awaited<ReturnType<typeof getCompanyInfo>>);
+        render(await buildsPage());
+        await tick();
+
+        clickCard('Gaming PC');
+
+        // 12 990 kr and 7 990 kr with 25 % VAT are 10 392 kr and 6 392 kr without it.
+        expect(gaEvents()).toEqual([
+            ['event', 'view_item_list', { ...LIST, items: [
+                { item_id: 'gaming-pc', item_name: 'Gaming PC', price: 10392, index: 0, quantity: 1 },
+                { item_id: 'office-pc', item_name: 'Kontor-PC', index: 1, quantity: 1 },
+                { item_id: 'sold-pc', item_name: 'Solgt PC', price: 6392, index: 2, quantity: 1 },
+            ] }],
+            ['event', 'select_item', { ...LIST, items: [{ item_id: 'gaming-pc', item_name: 'Gaming PC', price: 10392, index: 0, quantity: 1 }] }],
+        ]);
     });
 });

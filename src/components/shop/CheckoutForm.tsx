@@ -11,7 +11,7 @@ import type { BuildDetail } from '@/services/buildService';
 import { localeHref, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { formatOre, formatPrice } from '@/lib/format';
-import { formatVatRate, VAT_RATE_BASIS_POINTS, vatOfLinesInOre } from '@/lib/vat';
+import { formatVatRate, VAT_RATE_BASIS_POINTS, vatOfLinesInOre, vatRateFor } from '@/lib/vat';
 import VatIncluded from '@/components/VatIncluded';
 import { fillTemplate } from '@sjolystinnovation/app-kit/ui';
 import { canBuy } from '@/lib/shop';
@@ -162,13 +162,13 @@ export default function CheckoutForm({ build, delivery, mode, termsVersion: load
         // Sent before the checkout call, so the pixels' requests have that call's time to leave before the redirect.
         // TikTok's Advanced Matching goes right above the event, as TikTok asks. The pixel hashes the values.
         identifyTikTok({ email: form.email, phoneNumber: toE164(form.phone) });
-        trackInitiateCheckout(build.slug, total, build.priceNok, build.title);
+        trackInitiateCheckout(build.slug, total, vatRateFor(vatIncluded), build.priceNok, build.title);
         try {
             // Left out entirely without marketing consent.
             const marketing = checkoutMarketing();
             const { redirectUrl } = await ShopService.checkout({ ...parsed.data, ...(marketing && { marketing }) });
             // Only once the buyer really goes to Vipps. Google Analytics sends it with keepalive, so it outlives the page.
-            trackPaymentInfo(build);
+            trackPaymentInfo(build, vatRateFor(vatIncluded));
             window.location.assign(redirectUrl);
         } catch (err) {
             const shown = apiFieldMessages(err);
