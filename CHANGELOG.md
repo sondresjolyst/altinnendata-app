@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.29.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.28.0...v1.29.0) (2026-12-31)
+
+
+### Features
+
+* **builds:** show delivery and consumer rights under the price ([#339](https://github.com/sondresjolyst/altinnendata-app/issues/339)) ([0561b81](https://github.com/sondresjolyst/altinnendata-app/commit/0561b81767629a0a0cc72fa8e2dfda400aff379c)), closes [#325](https://github.com/sondresjolyst/altinnendata-app/issues/325)
+* **contact:** ask where the customer heard about us ([#340](https://github.com/sondresjolyst/altinnendata-app/issues/340)) ([118e67c](https://github.com/sondresjolyst/altinnendata-app/commit/118e67c0762b2c81df78dc9970d12134204f7c0d)), closes [#327](https://github.com/sondresjolyst/altinnendata-app/issues/327)
+
 ## [1.28.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.3...v1.28.0) (2026-12-31)
 
 
