@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.3](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.2...v1.27.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **marketing:** load marketing tools only on public pages ([#336](https://github.com/sondresjolyst/altinnendata-app/issues/336)) ([178b5bc](https://github.com/sondresjolyst/altinnendata-app/commit/178b5bc2cbb8367ea2de8f05187cfd7be5a83d49))
+
 ## [1.27.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.1...v1.27.2) (2026-12-28)
 
 
