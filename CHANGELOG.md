@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.3...v1.28.0) (2026-12-31)
+
+
+### Features
+
+* **marketing:** send the Google Analytics client ID with checkout ([#338](https://github.com/sondresjolyst/altinnendata-app/issues/338)) ([4e9e5d1](https://github.com/sondresjolyst/altinnendata-app/commit/4e9e5d1eb4bae220e04334e481253188b658a5fc))
+
 ## [1.27.3](https://github.com/sondresjolyst/altinnendata-app/compare/v1.27.2...v1.27.3) (2026-12-31)
 
 
