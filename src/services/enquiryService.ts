@@ -25,6 +25,7 @@ export interface Enquiry extends EnquirySummary {
     email: string;
     phone: string | null;
     budgetNok: string | null;
+    referralSource: string | null;
     buildSlug: string | null;
     locale: string;
     message: string;

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { TextInput } from '@sjolystinnovation/app-kit/ui';
 import { zodFieldErrors } from '@sjolystinnovation/app-kit/validation';
-import { contactSchema, issueMessage, budgetRanges, ContactInput } from '@/lib/validation';
+import { contactSchema, issueMessage, budgetRanges, referralSources, ContactInput } from '@/lib/validation';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { useSendContact } from '@/lib/useSendContact';
 
@@ -16,6 +16,7 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
         phone: '',
         useCase: '',
         budgetNok: null,
+        referralSource: null,
         buildSlug: build?.slug ?? '',
         message: '',
     };
@@ -29,6 +30,9 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
 
     const updateBudget = (e: React.ChangeEvent<HTMLSelectElement>) =>
         setForm(f => ({ ...f, budgetNok: e.target.value === '' ? null : (e.target.value as ContactInput['budgetNok']) }));
+
+    const updateReferralSource = (e: React.ChangeEvent<HTMLSelectElement>) =>
+        setForm(f => ({ ...f, referralSource: e.target.value === '' ? null : (e.target.value as ContactInput['referralSource']) }));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -89,6 +93,28 @@ export default function ContactForm({ build }: { build?: { slug: string; title: 
                             </div>
                         </>
                     )}
+                    <div>
+                        <label htmlFor="referralSource" className="block text-sm font-medium text-gray-700 mb-1">
+                            {dict.contact.referralSource}
+                        </label>
+                        <select
+                            id="referralSource"
+                            name="referralSource"
+                            value={form.referralSource ?? ''}
+                            onChange={updateReferralSource}
+                            aria-invalid={errors.referralSource ? true : undefined}
+                            aria-describedby={errors.referralSource ? 'referralSource-error' : undefined}
+                            className={`w-full rounded-lg border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary ${errors.referralSource ? 'border-red-400' : 'border-gray-300'}`}
+                        >
+                            <option value="">{dict.contact.referralSourcePlaceholder}</option>
+                            {referralSources.map(source => (
+                                <option key={source} value={source}>
+                                    {dict.contact.referralSources[source]}
+                                </option>
+                            ))}
+                        </select>
+                        {errors.referralSource && <p id="referralSource-error" className="mt-1 text-xs text-red-600">{errors.referralSource}</p>}
+                    </div>
                 </div>
                 <div>
                     <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-1">

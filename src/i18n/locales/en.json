@@ -108,6 +108,15 @@
       "15000-25000": "15,000 - 25,000 kr",
       "25000+": "25,000+ kr"
     },
+    "referralSource": "Where did you hear about us?",
+    "referralSourcePlaceholder": "Select an answer",
+    "referralSources": {
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "google": "Google search",
+      "friends": "Friends or family",
+      "other": "Other"
+    },
     "build": "About computer",
     "message": "Message",
     "messagePlaceholder": "Anything specific we should know?",
@@ -937,6 +946,7 @@
         "phone": "Phone",
         "useCase": "Use case",
         "budget": "Budget",
+        "referralSource": "Heard about us",
         "build": "Computer",
         "message": "Message",
         "status": "Status",

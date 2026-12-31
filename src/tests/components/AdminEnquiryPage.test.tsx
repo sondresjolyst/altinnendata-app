@@ -29,6 +29,7 @@ const enquiry = (overrides: Partial<Enquiry> = {}): Enquiry => ({
     buildSlug: 'spillmaskin',
     useCase: 'Video editing',
     budgetNok: '15 000 til 20 000',
+    referralSource: 'friends',
     status: 'New',
     owner: null,
     ownerRemoved: false,
@@ -78,6 +79,24 @@ describe('the admin enquiry page', () => {
         expect(message.querySelector('b')).toBeNull();
         expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('New');
         expect(screen.getByRole('combobox', { name: 'Eier' })).toHaveValue('');
+    });
+
+    it.each([
+        ['no', 'Hørte om oss', 'Venner eller familie'],
+        ['en', 'Heard about us', 'Friends or family'],
+    ] as const)('shows where the customer heard about us as its label (%s)', async (locale, label, answer) => {
+        renderPage(locale);
+
+        const term = await screen.findByText(label);
+        expect(term.nextElementSibling).toHaveTextContent(answer);
+    });
+
+    it('leaves out the referral row when the customer gave no answer', async () => {
+        service.get.mockResolvedValue(enquiry({ referralSource: null }));
+        renderPage();
+
+        await screen.findByText('Kari Nordmann');
+        expect(screen.queryByText('Hørte om oss')).not.toBeInTheDocument();
     });
 
     it('links to the build while it exists', async () => {

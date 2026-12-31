@@ -7,6 +7,7 @@ export interface ContactRequest {
     phone?: string;
     useCase?: string;
     budgetNok?: string | null;
+    referralSource?: string | null;
     buildSlug?: string;
     message: string;
     /** The site language, so the receipt to the sender is in it. */

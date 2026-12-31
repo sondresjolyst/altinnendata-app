@@ -13,7 +13,7 @@ import type { CompanyInfo } from '@/lib/companyInfo';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 import { LOCALES } from '@/i18n/config';
 
-const empty: ContactInput = { name: '', email: '', phone: '', useCase: '', budgetNok: null, buildSlug: '', message: '' };
+const empty: ContactInput = { name: '', email: '', phone: '', useCase: '', budgetNok: null, referralSource: null, buildSlug: '', message: '' };
 
 const ICON = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
