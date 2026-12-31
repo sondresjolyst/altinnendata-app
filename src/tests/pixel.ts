@@ -19,7 +19,7 @@ export function acceptPixel() {
     return loadPixel();
 }
 
-/** No pixel, a rejected choice, and no stored purchases. */
+/** No pixel, a rejected choice, and empty storage. */
 export function resetPixel() {
     delete (window as PixelWindow).fbq;
     delete (window as PixelWindow)._fbq;

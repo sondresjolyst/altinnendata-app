@@ -64,4 +64,15 @@ describe('MarketingTools', () => {
 
         expect(container).toBeEmptyDOMElement();
     });
+
+    it('unmounts the tools on a client navigation to an excluded page', () => {
+        const tools = () => <MarketingTools metaPixelId={META} tikTokPixelId={TIKTOK} googleAnalyticsId={GA} />;
+        const { container, rerender } = render(tools());
+        expect(container.childElementCount).toBe(3);
+
+        pathname.current = '/no/shop/return';
+        rerender(tools());
+
+        expect(container).toBeEmptyDOMElement();
+    });
 });
