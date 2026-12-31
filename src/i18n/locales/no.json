@@ -75,6 +75,14 @@
     "nextImage": "Neste bilde",
     "imageOf": "Bilde {n} av {total}"
   },
+  "saleInfo": {
+    "shipping": { "strong": "Gratis sending eller henting på Lye" },
+    "deliveryTime": { "strong": "Frakttid:", "text": "1–3 virkedager, 3–5 virkedager ved spesielle forespørsler" },
+    "withdrawal": { "strong": "14 dagers angrerett", "text": "fra du mottar maskinen. Du betaler returen selv." },
+    "complaints": { "strong": "Reklamasjon etter forbrukerkjøpsloven:", "text": "minst 2 år, og 5 år for deler som er ment å vare vesentlig lenger" },
+    "tested": { "strong": "Testet før salg" },
+    "terms": "Les vilkårene"
+  },
   "articles": {
     "title": "Artikler",
     "intro": "Tips og forklaringer om vanlige PC-problemer, oppgraderinger og valg av datamaskin.",

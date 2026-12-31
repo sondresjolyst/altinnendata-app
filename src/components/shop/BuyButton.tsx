@@ -17,7 +17,7 @@ interface BuyButtonProps {
     locale: Locale;
 }
 
-const BUTTON = 'rounded-lg border border-gray-900 bg-gray-900 text-white font-semibold px-6 py-3 transition';
+const BUTTON = 'rounded-lg border font-semibold px-6 py-3 transition';
 
 /**
  * The link to the checkout page. It shows when the build can be sold and the shop is open to this visitor.
@@ -35,7 +35,7 @@ export default function BuyButton({ build, mode, hasDelivery, locale }: BuyButto
 
     if (isBuyable(build)) {
         return (
-            <Link href={localeHref(locale, `/builds/${build.slug}/buy`)} className={`${BUTTON} hover:bg-gray-800`}>
+            <Link href={localeHref(locale, `/builds/${build.slug}/buy`)} className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:brightness-95`}>
                 {text.buy}
             </Link>
         );
@@ -47,7 +47,7 @@ export default function BuyButton({ build, mode, hasDelivery, locale }: BuyButto
 
     return (
         <>
-            <button type="button" disabled className={`${BUTTON} opacity-50 cursor-not-allowed`}>
+            <button type="button" disabled className={`${BUTTON} border-gray-200 bg-gray-100 text-gray-600 cursor-not-allowed`}>
                 {text.buy}
             </button>
             {/* order-last with a full basis puts the note on its own line under the row of buttons. */}

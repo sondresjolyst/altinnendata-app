@@ -214,6 +214,30 @@ describe('build page FAQ link', () => {
     });
 });
 
+describe('build page sale info', () => {
+    const renderWith = async (availability: BuildDetail['availability'], locale = 'no') => {
+        vi.mocked(publicGet).mockResolvedValue({ ...build([]), priceNok: 9990, availability });
+        render(await BuildPage({ params: Promise.resolve({ locale, slug: 'gaming-pc' }) }));
+    };
+
+    it.each([
+        ['no', 'Les vilkårene', '/no/terms'],
+        ['en', 'Read the terms', '/en/terms'],
+    ])('shows delivery and consumer rights with a link to the %s terms on a build for sale', async (locale, name, href) => {
+        await renderWith('Available', locale);
+
+        expect(screen.getAllByRole('listitem')).toHaveLength(5);
+        expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    });
+
+    it.each(['Reserved', 'Sold'] as const)('leaves it out on a %s build, which cannot be bought', async availability => {
+        await renderWith(availability);
+
+        expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Les vilkårene' })).not.toBeInTheDocument();
+    });
+});
+
 describe('build page cache', () => {
     it('reads the build with the options the stale check compares against', async () => {
         await renderPage([component(1, {})]);
