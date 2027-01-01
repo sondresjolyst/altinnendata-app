@@ -60,7 +60,7 @@ export default async function ContactPage({
                 <a href={`tel:${company.phone.replace(/\s/g, '')}`} className="hover:text-gray-900">
                     {dict.contact.callUs}: {company.phone}
                 </a>
-                <a href={`mailto:${company.email}`} className="hover:text-gray-900">
+                <a href={`mailto:${company.email}`} className="hover:text-gray-900 wrap-anywhere">
                     {dict.contact.emailUs}: {company.email}
                 </a>
             </div>

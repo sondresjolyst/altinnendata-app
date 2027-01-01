@@ -57,7 +57,7 @@ export default async function BuildsPage({ params }: { params: Promise<{ locale:
                 ], pageUrl),
                 itemListNode(builds.map(build => localePath(locale, `/builds/${build.slug}`)), pageUrl),
             ]} />
-            <h1 className="text-3xl font-black tracking-tight text-gray-900">{dict.builds.title}</h1>
+            <h1 className="text-3xl font-black tracking-tight text-gray-900 break-words">{dict.builds.title}</h1>
             <p className="mt-2 text-gray-600 max-w-2xl">{dict.builds.intro}</p>
 
             {builds.length === 0 ? (
