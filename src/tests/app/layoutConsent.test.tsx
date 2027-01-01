@@ -4,6 +4,7 @@ import { ConsentBanner } from '@sjolystinnovation/app-kit/consent';
 import LocaleLayout from '@/app/[locale]/layout';
 import Footer from '@/app/[locale]/footer';
 import MarketingTools from '@/components/MarketingTools';
+import DroppedToolCookies from '@/components/DroppedToolCookies';
 import { publicGetOptional } from '@/lib/publicApi';
 import { getMarketingConfig } from '@/lib/marketing';
 import no from '@/i18n/locales/no.json';
@@ -106,6 +107,20 @@ describe('the consent banner in the layout', () => {
     });
 });
 
+describe('the cookie removal for tools the admin turned off', () => {
+    it.each([
+        ['all three IDs', { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA }, { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA }],
+        ['only a TikTok ID', { metaPixelId: null, tikTokPixelId: TIKTOK }, { metaPixelId: null, tikTokPixelId: TIKTOK, googleAnalyticsId: null }],
+        ['no IDs', { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: null }, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: null }],
+        ['an API that cannot be reached', null, null],
+    ])('gets the config with %s, also when no tool renders', async (_, answered, config) => {
+        answer(answered);
+        const tree = await layout('en');
+
+        expect(find(tree, DroppedToolCookies).map(c => c.props)).toEqual([{ config }]);
+    });
+});
+
 describe('getMarketingConfig', () => {
     it.each([
         [{ metaPixelId: META, tikTokPixelId: TIKTOK }, { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: null }],
@@ -118,7 +133,7 @@ describe('getMarketingConfig', () => {
         [{ metaPixelId: null, tikTokPixelId: 'A'.repeat(33) }, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: null }],
         [{ metaPixelId: null, tikTokPixelId: 'ABC1234567' }, { metaPixelId: null, tikTokPixelId: 'ABC1234567', googleAnalyticsId: null }],
         [{ metaPixelId: null, tikTokPixelId: ' ABC1234567' }, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: null }],
-        [null, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: null }],
+        [null, null],
         [{ metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA }, { metaPixelId: META, tikTokPixelId: TIKTOK, googleAnalyticsId: GA }],
         [{ googleAnalyticsId: 'G-ABCD' }, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: 'G-ABCD' }],
         [{ googleAnalyticsId: `G-${'A'.repeat(20)}` }, { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: `G-${'A'.repeat(20)}` }],
