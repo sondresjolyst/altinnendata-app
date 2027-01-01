@@ -14,6 +14,7 @@ import { siteMetadata, organizationNode, webSiteNode } from "@/lib/seo/site";
 import { JsonLd } from "@sjolystinnovation/app-kit/seo";
 import { ConsentBanner } from "@sjolystinnovation/app-kit/consent";
 import MarketingTools from "@/components/MarketingTools";
+import DroppedToolCookies from "@/components/DroppedToolCookies";
 import { getCompanyInfo } from "@/lib/companyInfo";
 import { getMarketingConfig } from "@/lib/marketing";
 import { CONSENT_LOG_ENDPOINT, CONSENT_OPTIONS } from "@/lib/consent";
@@ -45,13 +46,14 @@ export default async function LocaleLayout({
     if (!isLocale(locale)) notFound();
 
     const dict = getDictionary(locale);
-    const [branding, company, marketingConfig] = await Promise.all([
+    const [branding, company, readConfig] = await Promise.all([
         publicGetOptional<Branding>("/branding", { tags: [REVALIDATE_TARGETS.branding] }),
         getCompanyInfo(),
         getMarketingConfig(),
     ]);
     // getMarketingConfig gives only valid IDs. Without a marketing tool there is nothing to consent to, so no banner and
     // no cookie settings link.
+    const marketingConfig = readConfig ?? { metaPixelId: null, tikTokPixelId: null, googleAnalyticsId: null };
     const { metaPixelId, tikTokPixelId, googleAnalyticsId } = marketingConfig;
     const marketing = metaPixelId !== null || tikTokPixelId !== null || googleAnalyticsId !== null;
 
@@ -88,6 +90,8 @@ export default async function LocaleLayout({
                                 <MarketingTools {...marketingConfig} />
                             </>
                         )}
+                        {/* Outside the marketing check, so turning every tool off still removes their cookies. */}
+                        <DroppedToolCookies config={readConfig} />
                     </Providers>
                 </DictionaryProvider>
             </body>
