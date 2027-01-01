@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.29.1](https://github.com/sondresjolyst/altinnendata-app/compare/v1.29.0...v1.29.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **consent:** clear the cookies of marketing tools the admin turned off ([#351](https://github.com/sondresjolyst/altinnendata-app/issues/351)) ([8a2dd18](https://github.com/sondresjolyst/altinnendata-app/commit/8a2dd18f388fabbe5967ef2e98ac4529c12c5a0e)), closes [#346](https://github.com/sondresjolyst/altinnendata-app/issues/346)
+* **deps:** update app-kit to 1.17.1 ([#344](https://github.com/sondresjolyst/altinnendata-app/issues/344)) ([b666dae](https://github.com/sondresjolyst/altinnendata-app/commit/b666dae9e489e299512dfcd7530bd1f070ca7344))
+* **layout:** keep the navbar and page content within phone screens at 200% text ([#353](https://github.com/sondresjolyst/altinnendata-app/issues/353)) ([1dcddd9](https://github.com/sondresjolyst/altinnendata-app/commit/1dcddd9bf71cfae51468dbe8619c95e457d4b60d)), closes [#345](https://github.com/sondresjolyst/altinnendata-app/issues/345) [#348](https://github.com/sondresjolyst/altinnendata-app/issues/348) [#349](https://github.com/sondresjolyst/altinnendata-app/issues/349) [#350](https://github.com/sondresjolyst/altinnendata-app/issues/350) [#354](https://github.com/sondresjolyst/altinnendata-app/issues/354) [#355](https://github.com/sondresjolyst/altinnendata-app/issues/355) [#356](https://github.com/sondresjolyst/altinnendata-app/issues/356) [#357](https://github.com/sondresjolyst/altinnendata-app/issues/357) [#359](https://github.com/sondresjolyst/altinnendata-app/issues/359)
+
 ## [1.29.0](https://github.com/sondresjolyst/altinnendata-app/compare/v1.28.0...v1.29.0) (2026-12-31)
 
 
