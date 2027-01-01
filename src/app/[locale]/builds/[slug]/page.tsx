@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -16,7 +17,7 @@ import { publicGetOptional } from '@/lib/publicApi';
 import { fetchPublicBuild } from '@/lib/publicBuild';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import { REVALIDATE_TARGETS } from '@/lib/cacheTags';
-import { formatDate, formatPrice } from '@/lib/format';
+import { formatDate, formatPricePieces } from '@/lib/format';
 import { isLocale, localeHref } from '@/i18n/config';
 import { getDictionary } from '@/i18n/dictionaries';
 import { pageMetadata, breadcrumbNode, absoluteLocaleUrl, localePath } from '@/lib/seo/site';
@@ -110,11 +111,13 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                         </Link>
                     )}
 
-                    {build.summary && <p className="mt-3 text-gray-600">{build.summary}</p>}
+                    {build.summary && <p className="mt-3 text-gray-600 wrap-break-word">{build.summary}</p>}
 
                     {build.priceNok != null && (
                         <p className="mt-6 text-3xl font-extrabold text-gray-900">
-                            {formatPrice(build.priceNok, locale)}
+                            {formatPricePieces(build.priceNok, locale).map((piece, i) => (
+                                <Fragment key={i}>{i > 0 && <wbr />}{piece}</Fragment>
+                            ))}
                             {/* A sold build was sold before VAT registration, so the note would mislead there. */}
                             {company.vatRegistered && status !== 'sold' && <VatIncluded locale={locale} />}
                         </p>
@@ -176,7 +179,7 @@ export default async function BuildPage({ params }: { params: Promise<{ locale: 
                 <details open className="group mt-12 max-w-3xl rounded-2xl border border-gray-200 bg-white">
                     {/* The chevron shows it folds; the default marker is hidden because it does not. */}
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-bold text-gray-900 marker:content-none [&::-webkit-details-marker]:hidden">
-                        <h2>{dict.builds.specs}</h2>
+                        <h2 className="min-w-0 break-words hyphens-auto">{dict.builds.specs}</h2>
                         <ChevronDownIcon aria-hidden className="h-5 w-5 shrink-0 text-gray-500 transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="overflow-x-auto">

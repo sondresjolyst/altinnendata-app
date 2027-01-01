@@ -28,7 +28,7 @@ export default function SaleInfo({ locale, delivery }: { locale: Locale; deliver
                 {rows.map(([Icon, row]) => (
                     <li key={row.strong} className="flex gap-3">
                         <Icon aria-hidden className="h-5 w-5 shrink-0 text-primary" />
-                        <span>
+                        <span className="min-w-0 break-words">
                             <strong className="font-semibold">{row.strong}</strong>
                             {row.text && ` ${row.text}`}
                         </span>

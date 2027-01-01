@@ -44,10 +44,10 @@ export default function Navbar() {
         <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-gray-200">
             <div className="px-[16px] sm:px-[24px] py-3 flex items-center justify-between gap-[8px] max-w-7xl mx-auto">
 
-                <Link href={href('/')} onClick={close} className="flex items-center gap-[10px] min-w-0">
+                <Link href={href('/')} onClick={close} className="flex items-center gap-[10px] shrink-0 max-md:shrink max-md:min-w-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={logoUrl ?? '/logo.png'} alt="" className="h-9 w-9 max-h-[44px] max-w-[44px] shrink-0 rounded-lg object-cover" />
-                    <span className="min-w-0 text-sm font-bold tracking-wide text-gray-900 [overflow-wrap:anywhere]">
+                    <span className="min-w-0 text-sm font-bold tracking-wide text-gray-900 wrap-anywhere">
                         {COMPANY.name}
                     </span>
                 </Link>

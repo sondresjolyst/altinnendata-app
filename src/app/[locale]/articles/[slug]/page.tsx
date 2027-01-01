@@ -124,13 +124,13 @@ export default async function ArticlePage({ params }: { params: Promise<{ locale
                     <div className="mt-4 flex flex-wrap gap-3">
                         <Link
                             href={localeHref(locale, '/builds')}
-                            className="rounded-lg bg-primary text-primary-foreground font-semibold px-6 py-3 hover:brightness-95 transition"
+                            className="rounded-lg bg-primary text-primary-foreground font-semibold px-[24px] py-3 wrap-anywhere hover:brightness-95 transition"
                         >
                             {dict.nav.builds}
                         </Link>
                         <Link
                             href={localeHref(locale, '/contact')}
-                            className="rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold px-6 py-3 hover:bg-gray-50 transition"
+                            className="rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold px-[24px] py-3 wrap-anywhere hover:bg-gray-50 transition"
                         >
                             {dict.nav.contact}
                         </Link>
