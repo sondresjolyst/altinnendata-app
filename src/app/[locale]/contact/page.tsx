@@ -48,6 +48,7 @@ export default async function ContactPage({
         findBuild((await searchParams).build, locale),
         getCompanyInfo(),
     ]);
+    const [emailUser, ...domainParts] = company.email.split('@');
 
     return (
         <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
@@ -58,10 +59,10 @@ export default async function ContactPage({
 
             <div className="mt-10 flex flex-wrap gap-x-8 gap-y-2 text-sm text-gray-600">
                 <a href={`tel:${company.phone.replace(/\s/g, '')}`} className="hover:text-gray-900">
-                    {dict.contact.callUs}: {company.phone}
+                    {dict.contact.callUs}: <span className="whitespace-nowrap">{company.phone}</span>
                 </a>
-                <a href={`mailto:${company.email}`} className="hover:text-gray-900">
-                    {dict.contact.emailUs}: {company.email}
+                <a href={`mailto:${company.email}`} className="hover:text-gray-900 wrap-anywhere">
+                    {dict.contact.emailUs}: {domainParts.length > 0 ? <>{emailUser}@<wbr />{domainParts.join('@')}</> : company.email}
                 </a>
             </div>
         </div>

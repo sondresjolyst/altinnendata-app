@@ -31,7 +31,7 @@ export default async function FeaturedBuilds({
     return (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
             <div className="flex items-end justify-between mb-6">
-                {heading && <h2 className="text-2xl font-bold text-gray-900">{heading}</h2>}
+                {heading && <h2 className="min-w-0 text-2xl font-bold text-gray-900 break-words">{heading}</h2>}
                 <Link href={localeHref(locale, '/builds')} className="text-sm font-semibold text-gray-700 hover:text-gray-900">
                     {dict.common.viewAll} →
                 </Link>

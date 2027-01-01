@@ -39,12 +39,12 @@ const hero: SectionRenderFn<HeroSection> = (section, { href, Link }) => (
             {section.subheading && <p className="mt-4 sm:mt-5 text-base sm:text-lg text-white/85 max-w-xl whitespace-pre-line wrap-anywhere">{section.subheading}</p>}
             <div className="mt-6 sm:mt-8 flex flex-wrap gap-3">
                 {section.primaryLabel && (
-                    <Link href={href(section.primaryHref || '#')} className="rounded-lg bg-primary text-primary-foreground font-semibold px-6 py-3 hover:brightness-95 transition">
+                    <Link href={href(section.primaryHref || '#')} className="rounded-lg bg-primary text-primary-foreground font-semibold px-[24px] py-3 wrap-anywhere hover:brightness-95 transition">
                         {section.primaryLabel}
                     </Link>
                 )}
                 {section.secondaryLabel && (
-                    <Link href={href(section.secondaryHref || '#')} className="rounded-lg bg-white/10 text-white font-semibold px-6 py-3 ring-1 ring-white/40 backdrop-blur hover:bg-white/20 transition">
+                    <Link href={href(section.secondaryHref || '#')} className="rounded-lg bg-white/10 text-white font-semibold px-[24px] py-3 wrap-anywhere ring-1 ring-white/40 backdrop-blur hover:bg-white/20 transition">
                         {section.secondaryLabel}
                     </Link>
                 )}

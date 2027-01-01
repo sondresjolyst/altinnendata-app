@@ -42,12 +42,12 @@ export default function Navbar() {
 
     return (
         <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-gray-200">
-            <div className="px-4 sm:px-6 py-3 flex items-center justify-between gap-2 max-w-7xl mx-auto">
+            <div className="px-[16px] sm:px-[24px] py-3 flex items-center justify-between gap-[8px] max-w-7xl mx-auto">
 
-                <Link href={href('/')} onClick={close} className="flex items-center gap-2.5 shrink-0">
+                <Link href={href('/')} onClick={close} className="flex items-center gap-[10px] shrink-0 max-md:shrink max-md:min-w-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={logoUrl ?? '/logo.png'} alt="" className="h-9 w-9 rounded-lg object-cover" />
-                    <span className="text-sm font-bold tracking-wide text-gray-900">
+                    <img src={logoUrl ?? '/logo.png'} alt="" className="h-9 w-9 max-h-[44px] max-w-[44px] shrink-0 rounded-lg object-cover" />
+                    <span className="min-w-0 text-sm font-bold tracking-wide text-gray-900 wrap-anywhere">
                         {COMPANY.name}
                     </span>
                 </Link>
@@ -77,9 +77,9 @@ export default function Navbar() {
                     onClick={() => setOpen(o => !o)}
                     aria-label={open ? dict.nav.closeMenu : dict.nav.openMenu}
                     aria-expanded={open}
-                    className="md:hidden flex items-center justify-center h-9 w-9 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors shrink-0"
+                    className="md:hidden flex items-center justify-center h-9 w-9 max-h-[44px] max-w-[44px] rounded-lg text-gray-700 hover:bg-gray-100 transition-colors shrink-0"
                 >
-                    {open ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
+                    {open ? <XMarkIcon className="h-6 w-6 max-h-[28px] max-w-[28px]" /> : <Bars3Icon className="h-6 w-6 max-h-[28px] max-w-[28px]" />}
                 </button>
             </div>
 

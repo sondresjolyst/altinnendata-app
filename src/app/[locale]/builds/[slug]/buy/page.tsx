@@ -81,10 +81,10 @@ export default async function BuyPage({ params }: { params: Params }) {
             <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
                 <h1 className="text-lg font-semibold text-gray-900">{text.unavailable}</h1>
                 <div className="mt-6 flex flex-wrap gap-3">
-                    <Link href={buildHref} className="rounded-lg border border-gray-300 px-6 py-3 font-semibold text-gray-900 hover:bg-gray-50 transition">
+                    <Link href={buildHref} className="rounded-lg border border-gray-300 px-[24px] py-3 font-semibold text-gray-900 wrap-anywhere hover:bg-gray-50 transition">
                         {text.toBuild}
                     </Link>
-                    <Link href={localeHref(locale, `/contact?build=${build.slug}`)} className="rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:brightness-95 transition">
+                    <Link href={localeHref(locale, `/contact?build=${build.slug}`)} className="rounded-lg bg-primary px-[24px] py-3 font-semibold text-primary-foreground wrap-anywhere hover:brightness-95 transition">
                         {text.contactUs}
                     </Link>
                 </div>
