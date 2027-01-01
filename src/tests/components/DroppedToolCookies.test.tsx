@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
-import { setConsent } from '@sjolystinnovation/app-kit/consent';
+import { getConsent, setConsent } from '@sjolystinnovation/app-kit/consent';
 import DroppedToolCookies from '@/components/DroppedToolCookies';
 import { CONSENT_OPTIONS } from '@/lib/consent';
 import type { MarketingConfig } from '@/services/marketingService';
@@ -56,14 +56,21 @@ describe('DroppedToolCookies', () => {
         expect(cookieNames()).toEqual([...META_COOKIES, ...TIKTOK_COOKIES, ...GA_COOKIES].sort());
     });
 
-    it('keeps the cookies a tool sets again once the admin turns it back on', () => {
-        const { unmount } = render(<DroppedToolCookies config={{ ...ALL_ON, metaPixelId: null }} />);
-        expect(cookieNames()).not.toContain('_fbp');
-        unmount();
+    it('removes the cookies of a dropped tool for a visitor whose choice was for an older notice', () => {
+        window.localStorage.clear();
+        setConsent({ marketing: true, noticeVersion: '2026-06-meta' });
+        expect(getConsent(CONSENT_OPTIONS).marketing).toBe(false);
 
-        plantCookies();
-        render(<DroppedToolCookies config={ALL_ON} />);
+        render(<DroppedToolCookies config={{ ...ALL_ON, metaPixelId: null }} />);
 
-        expect(cookieNames()).toEqual([...META_COOKIES, ...TIKTOK_COOKIES, ...GA_COOKIES].sort());
+        expect(cookieNames()).toEqual([...TIKTOK_COOKIES, ...GA_COOKIES].sort());
+    });
+
+    it('removes the cookies of a dropped tool for a visitor who later rejected', () => {
+        setConsent({ marketing: false, ...CONSENT_OPTIONS });
+
+        render(<DroppedToolCookies config={{ ...ALL_ON, googleAnalyticsId: null }} />);
+
+        expect(cookieNames()).toEqual([...META_COOKIES, ...TIKTOK_COOKIES].sort());
     });
 });

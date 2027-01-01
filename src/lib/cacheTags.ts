@@ -20,7 +20,7 @@ const revalidateTargets = defineRevalidateTargets({
         branding: {},
         // The footer on every page shows the company details, and the prices say whether VAT is included, so the tag alone reaches them all.
         company: {},
-        // The layout reads the Meta and TikTok Pixel IDs for the consent banner on every page, so the tag alone reaches them.
+        // The layout reads the Meta Pixel, TikTok Pixel and Google Analytics IDs for the consent banner on every page, so the tag alone reaches them.
         marketing: {},
     },
 });

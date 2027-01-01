@@ -5,7 +5,7 @@ import type { MarketingConfig } from '@/services/marketingService';
 
 /**
  * The marketing IDs the admin set. Each is null when that tool is off or its ID is not valid. The config is null
- * when the API cannot be reached.
+ * when the read fails or finds nothing.
  */
 export async function getMarketingConfig(): Promise<MarketingConfig | null> {
     const config = await publicGetOptional<Partial<MarketingConfig>>('/marketing/config', { tags: [REVALIDATE_TARGETS.marketing] });

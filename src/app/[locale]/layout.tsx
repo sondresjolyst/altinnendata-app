@@ -90,6 +90,7 @@ export default async function LocaleLayout({
                                 <MarketingTools {...marketingConfig} />
                             </>
                         )}
+                        {/* Outside the marketing check, so turning every tool off still removes their cookies. */}
                         <DroppedToolCookies config={readConfig} />
                     </Providers>
                 </DictionaryProvider>
