@@ -23,12 +23,13 @@ export default function SaleInfo({ locale, delivery }: { locale: Locale; deliver
     ];
 
     return (
-        <div className="mt-4">
+        // The query width is in rem, so large text turns hyphens on and a narrow screen at normal size does not.
+        <div className="@container mt-4">
             <ul className="space-y-3 rounded-xl border border-gray-200 bg-slate-50 px-5 py-[18px] text-[15px] leading-[1.45] text-gray-800">
                 {rows.map(([Icon, row]) => (
                     <li key={row.strong} className="flex gap-3">
                         <Icon aria-hidden className="h-5 w-5 shrink-0 text-primary" />
-                        <span className="min-w-0 break-words">
+                        <span className="min-w-0 break-words @max-[14rem]:hyphens-auto">
                             <strong className="font-semibold">{row.strong}</strong>
                             {row.text && ` ${row.text}`}
                         </span>

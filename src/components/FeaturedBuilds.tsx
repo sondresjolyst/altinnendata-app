@@ -29,9 +29,10 @@ export default async function FeaturedBuilds({
     if (!builds || builds.length === 0) return null;
 
     return (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+        // The query width is in rem, so large text turns hyphens on and a narrow screen at normal size does not.
+        <section className="@container max-w-7xl mx-auto px-4 sm:px-6 py-8">
             <div className="flex items-end justify-between mb-6">
-                {heading && <h2 className="min-w-0 text-2xl font-bold text-gray-900 break-words">{heading}</h2>}
+                {heading && <h2 className="min-w-0 text-2xl font-bold text-gray-900 break-words @max-[14rem]:hyphens-auto">{heading}</h2>}
                 <Link href={localeHref(locale, '/builds')} className="text-sm font-semibold text-gray-700 hover:text-gray-900">
                     {dict.common.viewAll} →
                 </Link>
