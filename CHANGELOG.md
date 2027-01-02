@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.2](https://github.com/sondresjolyst/altinnendata-app/compare/v1.29.1...v1.29.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **layout:** hyphenate the featured builds heading and sale terms at large text sizes ([#364](https://github.com/sondresjolyst/altinnendata-app/issues/364)) ([3c991a8](https://github.com/sondresjolyst/altinnendata-app/commit/3c991a81f54fd36e9ea47f2bf5a02f4d4306a25a)), closes [#362](https://github.com/sondresjolyst/altinnendata-app/issues/362)
+
 ## [1.29.1](https://github.com/sondresjolyst/altinnendata-app/compare/v1.29.0...v1.29.1) (2027-01-01)
 
 
